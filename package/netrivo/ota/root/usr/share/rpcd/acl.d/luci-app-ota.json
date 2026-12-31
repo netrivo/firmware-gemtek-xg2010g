@@ -3,16 +3,15 @@
 		"description": "Grant access to the online firmware update backend",
 		"read": {
 			"ubus": {
-				"luci.netrivo_ota": [ "status", "notice", "cached_status", "download_status", "mirrors", "bootloader_status", "bootloader_install_status" ],
-				"luci.netrivo_proxy_preserve": [ "status" ]
+				"luci.netrivo_ota": [ "status", "notice", "cached_status", "download_status", "mirrors", "bootloader_status", "bootloader_install_status" ]
 			},
-			"uci": [ "netrivo-proxy-preserve", "netrivo-ota" ]
+			"uci": [ "netrivo-ota" ]
 		},
 		"write": {
 			"ubus": {
 				"luci.netrivo_ota": [ "download", "cancel", "upgrade", "bootloader_install", "set_channel" ]
 			},
-			"uci": [ "netrivo-proxy-preserve", "netrivo-ota" ]
+			"uci": [ "netrivo-ota" ]
 		}
 	},
 	"luci-app-ota-manual": {

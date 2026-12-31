@@ -42,7 +42,6 @@ endef
 define Package/apk/default/config
 	config APK_FULL
 		bool "Include APK package creation tools"
-		default y if PACKAGE_netrivo-proxy-preserve
 		help
 		  Include mkpkg so sysupgrade can save installed proxy packages for
 		  offline restoration without copying the old package database.

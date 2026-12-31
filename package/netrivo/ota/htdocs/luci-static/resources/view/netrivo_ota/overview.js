@@ -976,7 +976,9 @@ return;var opts={cache:'no-store'};if(window.AbortController){probeCtl=new Abort
 probeCtl.abort();},4000);}
 fetch(location.href,opts).then(function(r){if(done)
 return;if(sawDown&&r&&r.ok)
-finish();}).catch(function(e){if(done||(e&&e.name==='AbortError'))
+finish();else if(r&&r.ok)
+callDownloadStatus().then(function(st){if(done||!st||st.code!=='upgrade_refused')
+return;stopAll();ui.hideModal();ui.addNotification(null,E('p',{},st.error),'error');self.refreshStatus();}).catch(function(){});}).catch(function(e){if(done||(e&&e.name==='AbortError'))
 return;downCount++;if(!downSince)
 downSince=Date.now();if(downCount>=2&&(Date.now()-downSince)>=15000)
 sawDown=true;});},5000);return callUpgrade(keep).then(function(res){if(res&&!res.ok){stopAll();ui.hideModal();ui.addNotification(null,E('p',{},res.error||_('升级启动失败')),'error');self.refreshStatus();}}).catch(function(){waitEl.textContent=_('正在等待设备响应…');});}});

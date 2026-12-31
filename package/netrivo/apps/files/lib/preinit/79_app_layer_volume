@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Make room for the apps: an UBI volume "apps" next to rootfs_data. UBIFS cannot
+# shrink, so this only happens right after an upgrade or a factory flash, when
+# rootfs_data holds nothing but the saved settings.
+
+APP_LAYER_SIZE=$((160 * 1024 * 1024))
+
+app_layer_ubi_volume() { # name -> ubiX_Y
+	local v
+	for v in /sys/class/ubi/ubi*_*; do
+		[ "$(cat "$v/name" 2>/dev/null)" = "$1" ] && { echo "${v##*/}"; return 0; }
+	done
+	return 1
+}
+
+# This early nobody creates device nodes for new volumes
+app_layer_node() { # ubiX_Y
+	local dev=$(cat /sys/class/ubi/$1/dev)
+	[ -c /dev/$1 ] || mknod /dev/$1 c ${dev%:*} ${dev#*:}
+}
+
+app_layer_create_volume() {
+	local tool data ubi size tmp=/tmp/app-layer files
+	[ -d /apps ] && data=$(app_layer_ubi_volume rootfs_data) || return 0
+	app_layer_ubi_volume apps >/dev/null && return 0
+	for tool in ubirmvol ubimkvol mknod cmp; do command -v $tool >/dev/null || return 0; done
+	ubi=${data%_*}
+	size=$(cat /sys/class/ubi/$data/data_bytes)
+	# Leave the system at least as much as the apps get
+	[ "$size" -ge $((APP_LAYER_SIZE * 2)) ] || return 0
+
+	mkdir -p $tmp/data
+	mount -t ubifs -o ro $ubi:rootfs_data $tmp/data || return 0
+	files=$(ls -A $tmp/data)
+	case "$files" in
+	'') ;;
+	sysupgrade.tgz) cp $tmp/data/sysupgrade.tgz $tmp/ && cmp -s $tmp/data/sysupgrade.tgz $tmp/sysupgrade.tgz || files=failed ;;
+	*) echo "app-layer: no apps volume, rootfs_data is in use:" $files > /dev/kmsg; files=used ;;
+	esac
+	umount $tmp/data
+	if [ -z "$files" ] || [ "$files" = sysupgrade.tgz ]; then
+		echo "app-layer: creating the apps volume" > /dev/kmsg
+		if ubirmvol /dev/$ubi -N rootfs_data; then
+			ubimkvol /dev/$ubi -N apps -s $APP_LAYER_SIZE
+			ubimkvol /dev/$ubi -N rootfs_data -m
+			app_layer_node $(app_layer_ubi_volume rootfs_data)
+			app_layer_node $(app_layer_ubi_volume apps)
+			if [ -n "$files" ]; then
+				mount -t ubifs $ubi:rootfs_data $tmp/data &&
+					cp $tmp/sysupgrade.tgz $tmp/data/ && sync && umount $tmp/data ||
+					echo "app-layer: could not write the settings back" > /dev/kmsg
+			fi
+		fi
+	fi
+	# No recursive delete: the settings may still be mounted here
+	rm -f $tmp/sysupgrade.tgz; rmdir $tmp/data $tmp
+}
+
+[ "$INITRAMFS" = "1" ] || boot_hook_add preinit_main app_layer_create_volume

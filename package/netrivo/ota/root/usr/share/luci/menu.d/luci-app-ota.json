@@ -10,12 +10,6 @@
 		"order": 10,
 		"action": { "type": "view", "path": "netrivo_ota/overview" }
 	},
-	"admin/system/ota/preserve": {
-		"title": "升级保留",
-		"order": 20,
-		"action": { "type": "view", "path": "netrivo_ota/preserve" },
-		"depends": { "fs": { "/usr/libexec/netrivo-proxy-preserve": "executable" } }
-	},
 	"admin/system/ota/settings": {
 		"title": "OTA 设置",
 		"order": 30,

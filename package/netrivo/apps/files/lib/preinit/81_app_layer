@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Put the app layer between the firmware and the user's changes. Runs after
+# mount_root and before the settings are restored.
+
+app_layer_ro() { mount -o remount,ro /apps; }
+
+app_layer_mount() {
+	local vol tries m
+	[ -d /rom/apps ] && vol=$(app_layer_ubi_volume apps) || return 0
+	grep -q '^overlayfs:/overlay / ' /proc/mounts || return 0
+	mount -t ubifs -o noatime ${vol%_*}:apps /apps || return 0
+
+	# An empty system without settings to restore is a reset: apps go as well
+	if [ ! -d /overlay/upper/etc ] && [ ! -f /sysupgrade.tgz ]; then
+		rm -rf /apps/store /apps/store.old /apps/layer /apps/layer.id /apps/tries /apps/bad
+	fi
+	if [ ! -d /apps/store ] && [ ! -d /apps/store.old ]; then app_layer_ro; return 0; fi
+
+	tries=$(cat /apps/tries 2>/dev/null)
+	[ "${tries:-0}" -lt 2 ] || { app-layer id > /apps/bad; rm -f /apps/tries; tries=0; }
+	# Stays off until the firmware or the saved apps change
+	if [ -f /apps/bad ] && [ "$(app-layer id)" = "$(cat /apps/bad)" ]; then
+		echo "app-layer: skipped, the system did not start with it" > /dev/kmsg
+		app_layer_ro; return 0
+	fi
+	rm -f /apps/bad; echo $((${tries:-0} + 1)) > /apps/tries; sync
+
+	if [ ! -d /apps/layer ] || [ "$(app-layer id)" != "$(cat /apps/layer.id 2>/dev/null)" ]; then
+		echo "app-layer: $(app-layer activate 2>&1 | tail -n 3)" > /dev/kmsg
+	fi
+	if [ ! -d /apps/layer ] || ! mount -t overlay -o noatime,lowerdir=/apps/layer:/rom,upperdir=/overlay/upper,workdir=/overlay/work overlayfs:/overlay /mnt; then
+		rm -f /apps/tries; app_layer_ro; return 0
+	fi
+	app_layer_ro
+	for m in proc dev sys tmp rom overlay apps; do mount -o move /$m /mnt/$m; done
+	cd /mnt && pivot_root . mnt && cd / && umount -l /mnt
+	echo "app-layer: mounted" > /dev/kmsg
+
+	# Restart a system that hangs. /etc/init.d/app-layer confirms the start.
+	( sleep 300
+	[ -f /tmp/.app-layer-ok ] || {
+		echo "app-layer: the system did not start, restarting" > /dev/kmsg
+		echo s > /proc/sysrq-trigger; sleep 2; echo b > /proc/sysrq-trigger
+	} ) >/dev/null 2>&1 &
+}
+
+boot_hook_add preinit_mount_root app_layer_mount

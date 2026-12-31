@@ -1,0 +1,237 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# Installed apps live in a layer of their own that firmware upgrades do not
+# touch. See README.md of this package.
+#
+#   /apps/store/<package>/files/   the files of an app
+#   /apps/store/<package>/record   its entry in the apk database
+#   /apps/store/.data/             files the apps created themselves
+#   /apps/layer/                   tree built from the store for one firmware
+APPS="${APPS:-/apps}"
+DB=lib/apk/db
+
+pkgs_of() { sed -n 's/^P://p' "$1"; }
+
+# Split an apk database into one file per package.
+split_db() { # db outdir
+	mkdir -p "$2"
+	awk -v d="$2" 'BEGIN{RS="";ORS="\n\n"} { n=""; c=split($0,l,"\n");
+		for(i=1;i<=c;i++) if (l[i] ~ /^P:/) { n=substr(l[i],3); break }
+		if (n!="") { print > (d "/" n); close(d "/" n) } }' "$1"
+}
+
+list_files() { # record -> relative paths
+	awk '/^F:/{d=substr($0,3);next} /^R:/{print (d==""?"":d "/") substr($0,3)}' "$1"
+}
+
+do_save() (
+	set -e
+	T=$(mktemp -d /tmp/apps.XXXXXX); trap 'rm -rf "$T" "$APPS/store.new"; sync; mount -o remount,ro "$APPS" 2>/dev/null' EXIT
+	mount -o remount,rw "$APPS"
+	cd /
+	pkgs_of /rom/$DB/installed | sort -u > $T/rom
+	pkgs_of /$DB/installed | sort -u > $T/now
+	grep -vxFf $T/rom $T/now > $T/apps || true
+	split_db /$DB/installed $T/rec
+	# Libraries of this firmware that the apps need, used if the next one lacks them
+	resolve_spares $T > $T/spares
+	N=$APPS/store.new; rm -rf $N; mkdir -p $N/.data
+	cat $T/apps $T/spares | while read -r p; do
+		mkdir -p $N/$p/files
+		cp $T/rec/$p $N/$p/record
+		{ list_files $T/rec/$p
+		  for i in $(list_files $T/rec/$p | sed -n 's,^etc/init.d/,,p'); do
+			ls etc/rc.d/[SK][0-9][0-9]$i 2>/dev/null || true; done
+		} | sort -u > $T/list
+		copy_list $T/list $N/$p/files
+		copy_dir_attrs / $N/$p/files
+	done
+	carry_off $T $N
+	cp $T/spares $N/.spares
+	# The user's own additions to world
+	grep -vxFf /rom/etc/apk/world /etc/apk/world > $T/world || true
+	touch $T/held; [ ! -f $DB/app-layer.held ] || cp $DB/app-layer.held $T/held
+	awk 'FILENAME==ARGV[1]{h[$0]=1;next} !($0 in h)' $T/held $T/world > $N/.world
+	[ ! -s $T/off ] || grep -hxFf $T/off $APPS/store/.world >> $N/.world || true
+	cp /rom/etc/openwrt_release $N/.saved-on
+	for f in scripts.tar scripts.tar.gz triggers; do [ ! -f $DB/$f ] || cp $DB/$f $N/.$f; done
+	head -c 16 /dev/urandom | md5sum > $N/.id
+	find_data $T > $T/data
+	copy_list $T/data $N/.data
+	copy_dir_attrs / $N/.data
+	sync
+	rm -rf $APPS/store.old
+	[ ! -d $APPS/store ] || mv $APPS/store $APPS/store.old
+	mv $N $APPS/store
+	rm -rf $APPS/store.old
+	echo "saved $(wc -l < $T/apps) apps, $(wc -l < $T/spares) spare libraries, $(wc -l < $T/data) data files"
+)
+
+# Apps switched off on this firmware stay in the store with what they need, so
+# that they can come back later.
+carry_off() {
+	local plan=/$DB/app-layer.plan S=$APPS/store p
+	: > $1/off; [ -d $S ] || return 0
+	if [ -f $APPS/bad ]; then
+		# The layer is not mounted: nothing in it counts as removed
+		cp -al $S/.data/. $2/.data/
+		ls $S | grep -vxFf $S/.spares || true
+	elif [ -f $plan ]; then
+		awk '$1=="off"{print $2}' $plan
+	fi | while read -r p; do
+		grep -qxF "$p" $1/now || [ ! -d $S/$p ] || echo $p; done > $1/off
+	[ -s $1/off ] || return 0
+	awk 'FILENAME==ARGV[1]{q[++n]=$0;seen[$0]=1;next}
+	/^P:/{p=substr($0,3);prov[p]=p} /^p:/{c=split(substr($0,3),a," ");for(i=1;i<=c;i++){sub(/[<>=~].*/,"",a[i]);if(!(a[i] in prov))prov[a[i]]=p}}
+	/^D:/{dep[p]=substr($0,3)}
+	END{for(k=1;k<=n;k++){print q[k];c=split(dep[q[k]],a," ");for(i=1;i<=c;i++){x=a[i];sub(/[<>=~].*/,"",x);y=prov[x];
+		if(y!=""&&!(y in seen)){seen[y]=1;q[++n]=y}}}}' $1/off $S/*/record | while read -r p; do
+		[ ! -d $2/$p ] || continue
+		cp -al $S/$p $2/$p
+		grep -qxF "$p" $1/off || echo $p >> $1/spares
+	done
+}
+
+resolve_spares() {
+	awk -v T="$1" '
+	FILENAME==T "/rom"{rom[$0]=1;next} FILENAME==T "/apps"{q[++n]=$0;seen[$0]=1;next}
+	/^P:/{p=substr($0,3);prov[p]=p} /^p:/{c=split(substr($0,3),a," ");for(i=1;i<=c;i++){sub(/[<>=~].*/,"",a[i]);if(!(a[i] in prov))prov[a[i]]=p}}
+	/^D:/{dep[p]=substr($0,3)}
+	END{for(k=1;k<=n;k++){c=split(dep[q[k]],a," ");for(i=1;i<=c;i++){x=a[i];sub(/[<>=~].*/,"",x);y=prov[x];
+		if(y!=""&&!(y in seen)){seen[y]=1;q[++n]=y;if((y in rom)&&y~/^lib/&&y!~/^lib(c|gcc[0-9]*|pthread|rt)$/)print y}}}}
+	' $1/rom $1/apps /$DB/installed | sort
+}
+
+# Files no package owns, below a directory that only apps own (or /opt).
+find_data() {
+	{ (cd /overlay/upper && find . \( -type f -o -type l \)); [ ! -d $APPS/layer ] || (cd $APPS/layer && find . \( -type f -o -type l \)); } |
+		sed 's,^\./,,' | sort -u > $1/cand
+	(cd /rom && find . -type d) | sed 's,^\./,,' > $1/romdirs
+	{ sed "s,^,$1/rec/," $1/apps; sed "s,^,$APPS/store/,;s,\$,/record," $1/off; } | while read -r p; do
+		awk '/^F:/{d=substr($0,3);print "D\t" d;next}/^R:/{print "R\t" d "/" substr($0,3)}' $p; done > $1/own
+	awk -F'\t' '
+	FILENAME==ARGV[1]{r[$0]=1;next}
+	FILENAME==ARGV[2]{if($1=="D")ad[$2]=1;else o[$2]=1;next}
+	{ if($0 in o) next
+	  if($0 ~ /^opt\//){print;next}
+	  if($0 ~ /^(tmp|dev|proc|sys|var|lib\/apk|etc\/rc\.d|etc\/uci-defaults)\//) next
+	  if($0 ~ /^etc\/[^\/]+\//){e=$0;sub(/^etc\//,"",e);sub(/\/.*/,"",e);if(!(("etc/" e) in r)){print;next}}
+	  d=$0; while(sub(/\/[^\/]*$/,"",d)) { if(d in r) next; if(d in ad){print;next} } }
+	' $1/romdirs $1/own $1/cand | while read -r f; do if [ -e "$f" -o -L "$f" ]; then echo "$f"; fi; done
+}
+
+# Copy from /. Files that did not change since the last save are hard links.
+copy_list() { # list dest
+	[ -s "$1" ] || return 0
+	: > $1.c; : > $1.l
+	while read -r f; do
+		[ -e "$f" -o -L "$f" ] || continue
+		if [ -f $APPS/layer/"$f" -a ! -L "$f" -a ! -e /overlay/upper/"$f" ]; then echo "$f" >> $1.l
+		else echo "$f" >> $1.c; fi
+	done < "$1"
+	[ ! -s $1.c ] || tar c -T $1.c | tar x -C "$2"
+	[ ! -s $1.l ] || sed 's,/*[^/]*$,,' $1.l | sort -u | while read -r d; do mkdir -p "$2/$d"; done
+	[ ! -s $1.l ] || while read -r f; do ln -f $APPS/layer/"$f" "$2/$f"; done < $1.l
+}
+
+# Give the directories below "to" the owner and mode they have below "from".
+copy_dir_attrs() { # from to
+	(cd "$2" && find . -type d) | while read -r d; do
+		[ -d "$1/$d" ] && ls -ldn "$1/$d" | { read -r m _ u g _; echo "$m $u $g $d"; }
+	done | awk '{m=substr($1,2,9);if(m=="rwxr-xr-x"&&$2==0&&$3==0)next
+		o=0;for(i=1;i<=9;i++){c=substr(m,i,1);o=o*2+(c!="-"&&c!="S"&&c!="T")}
+		s=(substr(m,3,1)~/[sS]/)*4+(substr(m,6,1)~/[sS]/)*2+(substr(m,9,1)~/[tT]/)
+		n=$0;sub(/^[^ ]+ [^ ]+ [^ ]+ /,"",n);printf "%d%03o %s:%s %s\n",s,o,$2,$3,n}' |
+	while read -r m o d; do chown "$o" "$2/$d"; chmod "$m" "$2/$d"; done
+}
+
+layer_id() { cat $APPS/store/.id 2>/dev/null; md5sum < $ROM/$DB/installed; }
+
+# Runs before the layer is mounted, only with the tools of the new firmware.
+do_activate() (
+	ROM="${ROM:-/rom}"; S=$APPS/store; L=$APPS/layer.new
+	T=$(mktemp -d /tmp/apps.XXXXXX); trap 'rm -rf "$T"' EXIT
+	rm -rf $L $APPS/layer
+	# Power was lost between the two renames of "save"
+	[ -d $S ] || mv $APPS/store.old $S || return 1
+	rm -rf $APPS/store.old $APPS/store.new; mkdir -p $L/$DB $L/etc/apk $L/etc/uci-defaults
+	# Decide which apps still work here
+	awk -v S="$S" '
+	function base(x){sub(/[<>=~].*/,"",x);return x}
+	function add(p,l,  c,i,a){have[p]++;c=split(l,a," ");for(i=1;i<=c;i++)have[base(a[i])]++}
+	function del(p,l,  c,i,a){have[p]--;c=split(l,a," ");for(i=1;i<=c;i++)have[base(a[i])]--}
+	FILENAME==ARGV[1]{if(/^P:/){p=substr($0,3);rom[p]=1;have[p]++} else if(/^V:/)v[p]=substr($0,3); else if(/^p:/){c=split(substr($0,3),a," ");for(i=1;i<=c;i++)have[base(a[i])]++} next}
+	FILENAME==ARGV[2]{spare[$0]=1;next}
+	/^P:/{p=substr($0,3); if(p in rom){print "rom\t" p;skip=1}else{skip=0;app[p]=1}} skip{next}
+	/^p:/{pr[p]=substr($0,3)} /^D:/{dep[p]=substr($0,3)}
+	END{for(p in app)add(p,pr[p])
+	 do{ch=0;for(p in app){c=split(dep[p],a," ");for(i=1;i<=c;i++){x=a[i];if(x~/^!/)continue;b=base(x)
+		bad=!(have[b]>0); if(b=="kernel"&&x~/=/){w=x;sub(/^[^=]*=/,"",w);if(w!=v["kernel"])bad=1}
+		if(bad){print (p in spare?"unused":"off") "\t" p "\t" x;del(p,pr[p]);delete app[p];ch=1;break}}}}while(ch)
+	 do{ch=0;split("",need);for(p in app){c=split(dep[p],a," ");for(i=1;i<=c;i++)need[base(a[i])]=1}
+	   for(p in spare)if(p in app){u=(p in need);c=split(pr[p],a," ");for(i=1;i<=c;i++){b=base(a[i]);if((b in need)&&have[b]<2)u=1};if(!u){print "unused\t" p;del(p,pr[p]);delete app[p];ch=1}}}while(ch)
+	 for(p in app)print "on\t" p}
+	' $ROM/$DB/installed $S/.spares $S/*/record > $T/plan
+	cp $ROM/$DB/installed $T/db
+	for p in $(awk '$1=="on"{print $2}' $T/plan); do
+		(cd $S/$p/files && find . -type d) | while read -r d; do mkdir -p "$L/$d"; done
+		(cd $S/$p/files && find . \( -type f -o -type l \)) | while read -r f; do
+			if [ -e "$ROM/$f" -o -L "$ROM/$f" ]; then echo "conflict	$p	$f" >> $T/plan
+			elif [ -L "$S/$p/files/$f" ]; then cp -a "$S/$p/files/$f" "$L/$f"
+			else ln "$S/$p/files/$f" "$L/$f"; fi
+		done
+		copy_dir_attrs $S/$p/files $L
+		cat $S/$p/record >> $T/db; echo $p >> $T/on
+	done
+	(cd $S/.data && find . \( -type f -o -type l \)) | while read -r f; do
+		[ -e "$ROM/$f" ] && continue; mkdir -p "$L/${f%/*}"
+		[ -L "$S/.data/$f" ] && cp -a "$S/.data/$f" "$L/$f" || ln "$S/.data/$f" "$L/$f"
+	done
+	copy_dir_attrs $S/.data $L
+	copy_dir_attrs $ROM $L
+	cp $T/db $L/$DB/installed
+	{ cat $ROM/etc/apk/world; awk -F'\t' 'NR==FNR{on[$2]=($1=="on");next}{b=$0;sub(/[<>=~@].*/,"",b);if(on[b])print}' $T/plan $S/.world; } | sort -u > $L/etc/apk/world
+	awk -F'\t' '
+	FILENAME==ARGV[1]{if($1=="on")on[$2]=1;if($1=="off"){q[++n]=$2;seen[$2]=1}next}
+	FILENAME==ARGV[2]{w[$0]=1;next}
+	/^P:/{p=substr($0,3);prov[p]=p} /^p:/{c=split(substr($0,3),a," ");for(i=1;i<=c;i++){sub(/[<>=~].*/,"",a[i]);if(!(a[i] in prov))prov[a[i]]=p}}
+	/^D:/{dep[p]=substr($0,3)}
+	END{for(k=1;k<=n;k++){c=split(dep[q[k]],a," ");for(i=1;i<=c;i++){x=a[i];sub(/[<>=~].*/,"",x);y=prov[x];
+		if(y==""||(y in seen))continue;seen[y]=1;if(y in on){if(!(y in w))print y}else q[++n]=y}}}
+	' $T/plan $L/etc/apk/world $S/*/record > $L/$DB/app-layer.held
+	sort -u $L/$DB/app-layer.held $L/etc/apk/world > $T/world; cp $T/world $L/etc/apk/world
+	merge_scripts $T $L
+	{ echo '. /lib/functions.sh'; for p in $(cat $T/on 2>/dev/null); do
+		echo "add_group_and_user $p; [ ! -f /lib/apk/packages/$p.alternatives ] || update_alternatives install $p"; done; echo 'exit 0'; } > $L/etc/uci-defaults/00_app-layer
+	cp $T/plan $L/$DB/app-layer.plan
+	mv $L $APPS/layer; layer_id > $APPS/layer.id; sync
+	awk '{n[$1]++} END{for(k in n)printf "%s=%d ",k,n[k];print ""}' $T/plan
+)
+
+# Install scripts are kept as one archive: <pkg>-<version>.<hash>.<script>
+merge_scripts() {
+	local f; for f in scripts.tar scripts.tar.gz; do
+		[ -f $ROM/$DB/$f -o -f $S/.$f ] || continue
+		z=; [ "$f" = scripts.tar ] || z=z
+		mkdir -p $1/s; [ ! -f $S/.$f ] || tar x${z}f $S/.$f -C $1/s
+		[ ! -f $ROM/$DB/$f ] || tar x${z}f $ROM/$DB/$f -C $1/s
+		(cd $1/s && tar c${z}f $2/$DB/$f *)
+	done
+	[ ! -f $ROM/$DB/triggers ] || cp $ROM/$DB/triggers $2/$DB/
+}
+
+do_status() {
+	grep -q ' /apps ' /proc/mounts || { echo "no app storage"; return 0; }
+	df -h /apps | awk 'NR==2{print "app storage: " $3 " of " $2 " used"}'
+	[ ! -f $APPS/bad ] || echo "off: the system did not start with the app layer"
+	[ ! -f /$DB/app-layer.plan ] || awk -F'\t' '$1=="off"{print "app off: " $2 " (needs " $3 ")"}' /$DB/app-layer.plan
+}
+
+case "$1" in
+	save) do_save ;;
+	activate) do_activate ;;
+	id) ROM="${ROM:-/rom}"; layer_id ;;
+	status) do_status ;;
+	*) echo "usage: app-layer save|activate|status" >&2; exit 1 ;;
+esac

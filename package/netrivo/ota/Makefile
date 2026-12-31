@@ -7,7 +7,7 @@ PKG_NAME:=luci-app-ota
 # The directory name differs from the package name, luci.mk needs to be told
 LUCI_NAME:=luci-app-ota
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=8
+PKG_RELEASE:=9
 PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=netrivo
 
@@ -29,7 +29,6 @@ define Package/luci-app-ota/postinst
 
 # Repair the exec bit if the checkout lost it (core.filemode=false)
 chmod 0755 /usr/libexec/rpcd/luci.netrivo_ota 2>/dev/null
-chmod 0755 /usr/libexec/rpcd/luci.netrivo_proxy_preserve 2>/dev/null
 chmod 0755 /usr/libexec/netrivo-ota-fetch 2>/dev/null
 chmod 0755 /usr/libexec/netrivo-ota-mirror 2>/dev/null
 chmod 0755 /usr/libexec/netrivo-ota-flash-bootloader 2>/dev/null

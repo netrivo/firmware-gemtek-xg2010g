@@ -2217,8 +2217,39 @@ function download(params) {
 	return { ok: true, download: state };
 }
 
+/* sysupgrade stops before it writes anything when it cannot save the settings
+ * or the installed apps. Once it says "Commencing" it is past that point. */
+function upgrade_refused(st) {
+	if (st.state !== 'installing' || time() - (st.installing_at ?? 0) < 5)
+		return null;
+
+	const probe = popen('pidof sysupgrade >/dev/null 2>&1 || ' +
+		'pidof upgraded >/dev/null 2>&1; echo $?', 'r');
+	const running = probe ? trim(probe.read('all') ?? '0') === '0' : true;
+	if (probe)
+		probe.close();
+
+	const log = readfile('/tmp/netrivo-ota-upgrade.log') ?? '';
+	if (running || index(log, 'Commencing upgrade') >= 0)
+		return null;
+
+	return index(log, 'Could not save the installed apps') >= 0
+		? '无法保存已安装的应用，可能是应用空间不足。升级已停止，固件和应用都没有改动。请卸载不用的应用后重试'
+		: '保存配置失败，升级已停止，固件没有改动';
+}
+
 function download_status() {
 	const st = read_json_file(DOWNLOAD_FILE) ?? { state: 'idle' };
+	const refused = upgrade_refused(st);
+
+	if (refused) {
+		st.state = 'error';
+		st.code = 'upgrade_refused';
+		st.error = refused;
+		st.result_evaluated = true;
+		write_json_file(DOWNLOAD_FILE, st);
+		return st;
+	}
 
 	if (!st.path || !st.result)
 		return st;
