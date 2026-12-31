@@ -6,7 +6,7 @@ include $(TOPDIR)/rules.mk
 PKG_NAME:=luci-theme-netrivo
 # The directory name differs from the package name, luci.mk needs to be told
 LUCI_NAME:=luci-theme-netrivo
-PKG_VERSION:=0.2.0
+PKG_VERSION:=0.3.0
 PKG_RELEASE:=1
 PKG_LICENSE:=Apache-2.0 GPL-3.0-or-later
 PKG_MAINTAINER:=netrivo

@@ -2176,6 +2176,12 @@ table table td,
 .alert-message > :last-child { margin-bottom: 0; }
 .alert-message .right { margin-top: 8px; }
 .alert-message button { margin-top: 6px; }
+/* "No password set" is on every page until there is one: keep it to one row */
+.alert-message.cb-nopass { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding-top: 10px; padding-bottom: 10px; }
+.alert-message.cb-nopass h4,
+.alert-message.cb-nopass p,
+.alert-message.cb-nopass .right { margin: 0; }
+.alert-message.cb-nopass p { flex: 1 1 220px; color: var(--cb-text-2); }
 .alert-message.fade-out { opacity: 0; transition: opacity .4s ease-in; }
 .alert-message.fade-in { animation: cb-fade-in .3s var(--cb-ease); }
 @keyframes cb-fade-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
@@ -2298,6 +2304,9 @@ table table td,
 :root[data-darkmode="true"] .zonebadge[style],
 :root[data-darkmode="true"] .ifacebox-head[style] { background-blend-mode: multiply; filter: brightness(.85) saturate(1.1); }
 #cbi-network-interface .ifacebox-body { justify-content: center; }
+#cbi-network-interface .td[data-name="_ifacebox"] { width: 170px; }
+/* keep the firewall zone colour, but quiet enough for the rest of the page */
+:root:not([data-darkmode="true"]) .ifacebox-head[style*="--zone-color-rgb"] { background-color: rgba(var(--zone-color-rgb), .38) !important; }
 
 .network-status-table {
 	display: flex;
@@ -3448,6 +3457,43 @@ body.cb-dragging * {
 /* Share the same width ceiling across pages, including asynchronously loaded views. */
 @media (min-width: 1800px) { :root { --cb-content-max: 1480px; } }
 @media (min-width: 2300px) { :root { --cb-content-max: 1720px; } }
+@media (min-width: 3000px) { :root { --cb-content-max: 2480px; } }
+
+/* A table that does not fit is shown as cards, whatever the screen size.
+   carbon.js sets the class, phones use the rules for small screens below. */
+@media (min-width: 761px) {
+	.table.cb-stack { display: block; width: 100%; }
+	.table.cb-stack > :is(thead, tbody, .thead, .tbody) { display: block; }
+	.table.cb-stack :is(.tr.table-titles, .cbi-section-table-titles, .cbi-section-table-descr) { display: none; }
+	.table.cb-stack .tr:not(.table-titles):not(.cbi-section-table-titles):not(.cbi-section-table-descr) {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+		align-items: start;
+		gap: 4px 0;
+		padding: 10px 6px;
+		border-top: 1px solid var(--cb-sep);
+	}
+	.table.cb-stack .tbody > .tr:first-child,
+	.table.cb-stack .cbi-section-table-titles + .tr { border-top: 0; }
+	.table.cb-stack .tr.placeholder { position: relative; }
+	.table.cb-stack .tr[data-title]::before,
+	.table.cb-stack .td.cbi-section-actions { display: block; grid-column: 1 / -1; width: auto; border-top: 0; }
+	/* LuCI writes the width of button cells into the element */
+	.table.cb-stack .td { display: block; min-width: 0 !important; width: auto !important; padding: 6px 12px; border-top: 0; overflow-wrap: anywhere; }
+	.table.cb-stack .td.cbi-section-table-cell { white-space: normal; }
+	.table.cb-stack .td[data-title]:not([data-title=""])::before {
+		content: attr(data-title);
+		display: block;
+		margin-bottom: 4px;
+		color: var(--cb-text-2);
+		font-size: 11.5px;
+		font-weight: 600;
+	}
+	.table.cb-stack .tr:hover > .td { background: transparent; }
+	.table.cb-stack .td[data-widget="CBI.ZoneForwards"] { grid-column: span 2; }
+	.table.cb-stack .td.cbi-section-actions { text-align: left; white-space: normal; }
+	.table.cb-stack .td.cbi-section-actions > div { justify-content: flex-start !important; flex-wrap: wrap; width: auto; }
+}
 
 /* a wide devices card lays its list out in two columns */
 .cb-clients { container-type: inline-size; }
@@ -3692,7 +3738,30 @@ body.cb-dragging * {
 	.modal { width: 94%; margin-top: 6vh; padding: 18px; }
 }
 
+@media (max-height: 480px) {
+	.cbi-page-actions { position: static !important; }
+	.cb-login-brand { display: none; }
+}
+
 @media (max-width: 480px) {
+	/* interface list: badge above the details, which may wrap */
+	#cbi-network-interface .td[data-name="_ifacebox"],
+	#cbi-network-interface .td[data-name="_ifacestat"] { flex: 1 1 100%; }
+	#cbi-network-interface .td[data-name="_ifacebox"] .ifacebox { display: flex; flex-direction: row; align-items: stretch; margin: 0; }
+	#cbi-network-interface .td[data-name="_ifacebox"] .ifacebox-head { display: flex; align-items: center; min-width: 72px; justify-content: center; }
+	#cbi-network-interface .td[data-name="_ifacebox"] .ifacebox-body { display: flex; align-items: center; gap: 8px; }
+	#cbi-network-interface .td[data-name="_ifacebox"] .ifacebox-body > br { display: none; }
+	#cbi-network-interface .td[data-name="_ifacestat"] .nowrap { white-space: normal; overflow-wrap: anywhere; }
+	.cbi-value-field .control-group, .control-group { max-width: 100%; flex-wrap: wrap; }
+	.diag-action { max-width: 100%; min-width: 0; }
+	/* room for the page's own name */
+	.cb-title .cb-crumb, .cb-title .cb-crumb-sep { display: none; }
+	[data-indicator="poll-status"] { width: 26px; padding: 0; justify-content: center; font-size: 0; }
+	/* LuCI's notifications put the text and the button in one row */
+	#maincontent > .alert-message:not(.cb-nopass) { flex-wrap: wrap; }
+	#maincontent > .alert-message:not(.cb-nopass) > div:first-child { flex: 1 1 100% !important; min-width: 0; }
+	.alert-message pre { max-width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; }
+	.diag-action > .cbi-dropdown { max-width: 100%; }
 	.cb-tile { padding: 14px; }
 	.cb-tile-val { font-size: 22px; }
 	.cb-spark { display: none; }

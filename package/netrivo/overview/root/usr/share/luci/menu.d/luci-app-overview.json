@@ -1,6 +1,6 @@
 {
 	"admin/status/netrivo-overview": {
-		"title": "系统概览",
+		"title": "硬件状态",
 		"order": 15,
 		"action": { "type": "view", "path": "netrivo_overview/status" },
 		"depends": { "acl": [ "luci-app-overview" ] }

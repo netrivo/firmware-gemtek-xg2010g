@@ -7,7 +7,7 @@ PKG_NAME:=luci-app-overview
 # The directory name differs from the package name, luci.mk needs to be told
 LUCI_NAME:=luci-app-overview
 PKG_VERSION:=2.0.0
-PKG_RELEASE:=22
+PKG_RELEASE:=23
 PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=netrivo
 

@@ -7,7 +7,7 @@ PKG_NAME:=luci-app-ota
 # The directory name differs from the package name, luci.mk needs to be told
 LUCI_NAME:=luci-app-ota
 PKG_VERSION:=1.0.0
-PKG_RELEASE:=10
+PKG_RELEASE:=11
 PKG_LICENSE:=Apache-2.0
 PKG_MAINTAINER:=netrivo
 

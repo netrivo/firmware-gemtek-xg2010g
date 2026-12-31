@@ -131,6 +131,8 @@ return baseclass.extend({
 					return el.classList.contains('netrivo-' + slotName + '-slot');
 				})[0];
 				card.hidden = slotName ? !slot : hidden.indexOf(id) >= 0;
+				// A device without Wi-Fi would show an empty card forever
+				if (id === 'radios' && !((widget.m && widget.m.radios) || []).length) card.hidden = true;
 				if (slot) {
 					if (card.nextSibling !== slot) dash.insertBefore(card, slot);
 					if (id === 'talkers') {

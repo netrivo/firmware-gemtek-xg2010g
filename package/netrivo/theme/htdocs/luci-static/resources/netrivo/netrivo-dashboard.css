@@ -1025,7 +1025,7 @@ html[data-darkmode="true"] .vt-app {
 }
 @container vthero (max-width: 700px) {
 	.vt-app .vt-path { grid-template-columns: minmax(0, 1fr); gap: 12px; min-height: 0; }
-	.vt-app .vt-node-gw, .vt-app .vt-node-ap { justify-self: start; min-width: 220px; }
+	.vt-app .vt-node-gw, .vt-app .vt-node-ap { justify-self: start; min-width: min(220px, 100%); max-width: 100%; }
 	.vt-app .vt-link-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; justify-content: flex-start; padding: 0 0 0 44px; }
 	.vt-app .vt-link-label > * { align-self: center; }
 	.vt-app .vt-branches { padding-left: 34px; gap: 12px; }
@@ -1119,7 +1119,7 @@ html[data-darkmode="true"] .vt-app {
    of each name */
 @container vthero (max-width: 1020px) {
 	.vt-app .vt-path.vt-path-compact { grid-template-columns: minmax(0, 1fr); gap: 12px; min-height: 0; }
-	.vt-app .vt-path.vt-path-compact > .vt-node-gw, .vt-app .vt-path.vt-path-compact > .vt-node-ap { justify-self: start; min-width: 220px; }
+	.vt-app .vt-path.vt-path-compact > .vt-node-gw, .vt-app .vt-path.vt-path-compact > .vt-node-ap { justify-self: start; min-width: min(220px, 100%); max-width: 100%; }
 	.vt-app .vt-path.vt-path-compact > .vt-link-label { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; justify-content: flex-start; padding: 0 0 0 44px; }
 	.vt-app .vt-path.vt-path-compact > .vt-link-label > * { align-self: center; }
 	.vt-app .vt-path.vt-path-compact > .vt-branches { padding-left: 34px; }

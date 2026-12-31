@@ -321,6 +321,7 @@
 		tag: '<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="8" cy="9" r="1.3"/>',
 		filter: '<path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/>',
 		users: '<circle cx="9" cy="8.5" r="3.3"/><path d="M3 19.5a6 6 0 0 1 12 0"/><path d="M15.5 5.6a3.3 3.3 0 0 1 0 5.8M17.5 14a6 6 0 0 1 3.5 5.5"/>',
+		bag: '<path d="M5.5 8.5h13l1 11.5h-15z"/><path d="M8.8 11V7.2a3.2 3.2 0 0 1 6.4 0V11"/>',
 		dot: '<circle cx="12" cy="12" r="3"/>',
 		puzzle: '<path d="M10 4.5a2 2 0 0 1 4 0V6h3.5A1.5 1.5 0 0 1 19 7.5V11h-1.5a2 2 0 0 0 0 4H19v3.5a1.5 1.5 0 0 1-1.5 1.5H14v-1.5a2 2 0 0 0-4 0V20H6.5A1.5 1.5 0 0 1 5 18.5V15h1.5a2 2 0 0 0 0-4H5V7.5A1.5 1.5 0 0 1 6.5 6H10z"/>',
 		palette: '<path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.1 0 1.7-.8 1.7-1.6 0-.5-.2-.9-.5-1.2-.3-.4-.5-.8-.5-1.3 0-1 .8-1.8 1.8-1.8h2.1a3.9 3.9 0 0 0 3.9-3.9C20.5 6.8 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11.2" r="1.15" fill="currentColor" stroke="none"/><circle cx="10.2" cy="7.4" r="1.15" fill="currentColor" stroke="none"/><circle cx="14.6" cy="7.4" r="1.15" fill="currentColor" stroke="none"/>',
@@ -349,7 +350,7 @@
 	/* Top-level LuCI menu categories → line icon */
 	const CATEGORY_ICON = {
 		dashboard: 'grid', onu: 'fiber', status: 'gauge', system: 'gear', services: 'grid', network: 'globe', vpn: 'lock',
-		nas: 'disk', statistics: 'chart', control: 'shield', docker: 'docker', logout: 'logout'
+		nas: 'disk', statistics: 'chart', control: 'shield', docker: 'docker', store: 'bag', logout: 'logout'
 	};
 
 	/* Second-level pages → icon (exact node name first, then keyword match).
@@ -358,7 +359,7 @@
 		/* status */
 		overview: 'gauge', routes: 'route', routesj: 'route', syslog: 'doc', dmesg: 'doc', logs: 'doc',
 		processes: 'cpu', realtime: 'pulse', iptables: 'shield', nftables: 'shield', channel_analysis: 'wifi',
-		'netrivo-overview': 'gauge', fan: 'thermo',
+		'netrivo-overview': 'cpu', fan: 'thermo',
 		wireguard: 'lock', nlbw: 'chart', statistics: 'chart', netdata: 'chart', 'temperature': 'thermo',
 		/* system */
 		system: 'gear', admin: 'user', 'package-manager': 'box', opkg: 'box', startup: 'rocket',
@@ -433,10 +434,11 @@
 			{ title: N_('Overview'), icon: 'gauge', paths: ['status/overview'] },
 			{ title: N_('Internet & Network'), icon: 'globe', paths: ['network/network'] },
 			{ title: N_('Network Mode'), icon: 'route', paths: ['network/netmode'], pon: false },
-			{ title: N_('ONU Status'), icon: 'gauge', paths: ['onu/status'], pon: true }
+			{ title: N_('ONU Status'), icon: 'fiber', paths: ['onu/status'], pon: true },
+			{ title: N_('App Store'), icon: 'bag', paths: ['store'] }
 		] },
 		{ group: N_('System'), items: [
-			{ title: N_('System Overview'), icon: 'gauge', paths: ['status/netrivo-overview'] },
+			{ title: N_('Hardware Status'), icon: 'cpu', paths: ['status/netrivo-overview'] },
 			{ title: N_('Password'), icon: 'key', paths: ['system/admin'] },
 			{ title: N_('Cooling Strategy'), icon: 'thermo', paths: ['status/fan'], pon: false },
 			{ title: N_('Online Upgrade'), icon: 'download', paths: ['system/ota'] },
@@ -5300,3 +5302,44 @@
 	};
 
 })(window, document);
+
+/* ----------------------------------------------------------------------
+ * Tables that do not fit their page become cards (.cb-stack in carbon.css).
+ * Measured instead of guessed from the screen size, so the pages of other
+ * apps work as well.
+ * ---------------------------------------------------------------------- */
+(function () {
+	'use strict';
+	let timer = 0;
+	function fit() {
+		timer = 0;
+		const root = document.getElementById('maincontent');
+		/* an open dropdown would be closed or measured wrongly */
+		if (!root || root.querySelector('.cbi-dropdown[open]')) return;
+		const phone = window.matchMedia('(max-width: 760px)').matches;
+		root.querySelectorAll('.table').forEach((table) => {
+			const was = table.classList.contains('cb-stack');
+			if (was) table.classList.remove('cb-stack');
+			const box = table.parentElement;
+			if (phone || !box || !box.clientWidth || !table.querySelector('.td')) return;
+			/* a fieldset grows with its content, so check the page's edge too */
+			const inner = (el) => el.getBoundingClientRect().right - parseFloat(getComputedStyle(el).paddingRight);
+			const right = table.getBoundingClientRect().right;
+			if (right > Math.min(inner(box), inner(root)) + 1) table.classList.add('cb-stack');
+		});
+	}
+	const later = () => { if (!timer) timer = window.setTimeout(() => window.requestAnimationFrame(fit), 120); };
+	function start() {
+		const root = document.getElementById('maincontent');
+		if (!root) return;
+		/* only the width counts: stacking changes the height of the page */
+		let width = 0;
+		if (window.ResizeObserver)
+			new ResizeObserver((e) => { const w = Math.round(e[0].contentRect.width); if (w !== width) { width = w; later(); } }).observe(root);
+		else window.addEventListener('resize', later);
+		new MutationObserver(later).observe(root, { childList: true, subtree: true });
+		later();
+	}
+	if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+	else start();
+})();
