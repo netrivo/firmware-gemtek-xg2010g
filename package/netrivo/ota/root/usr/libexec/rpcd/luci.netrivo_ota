@@ -466,7 +466,8 @@ function release_config(notes) {
 		}
 	}
 
-	/* Missing, malformed and duplicate declarations all fail closed. */
+	/* Missing, malformed and duplicate declarations count as "not declared":
+	 * the settings are kept then, see configuration_policy(). */
 	return {
 		epoch: count === 1 ? epoch : null,
 		force: match(text, FORCE_WIPE_RE) != null,
@@ -474,6 +475,9 @@ function release_config(notes) {
 	};
 }
 
+/* Settings are kept unless the release asks for a reset, either directly or
+ * by declaring another epoch than the one of the current settings. A forgotten
+ * declaration must never erase a user's settings and apps. */
 function configuration_policy(current_epoch, meta) {
 	const target = epoch_value(meta?.epoch);
 	const current = epoch_value(current_epoch);
@@ -482,10 +486,8 @@ function configuration_policy(current_epoch, meta) {
 	if (meta?.force === true)
 		reason = 'forced';
 	else if (target == null)
-		reason = meta?.legacy === true ? 'release' : 'unknown_target';
-	else if (current == null)
-		reason = 'unknown_current';
-	else if (current !== target)
+		reason = meta?.legacy === true ? 'release' : null;
+	else if (current != null && current !== target)
 		reason = 'epoch_mismatch';
 
 	return { wipe: reason != null, reason: reason };

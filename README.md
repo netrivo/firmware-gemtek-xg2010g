@@ -5,7 +5,7 @@ Gemtek XG2010G（XG(S)-PON 光猫路由一体机）专用的 ImmortalWrt 固件�
 由 [netrivo](https://github.com/netrivo) 维护，基于 [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) 和 [ImmortalWrt](https://github.com/immortalwrt/immortalwrt)。所基于的上游版本记录在 [UPSTREAM](UPSTREAM)。
 
 > [!NOTE]
-> 项目处于早期阶段：固件已能编译，但尚未在真机上验证，也还没有发布正式版本。
+> 项目处于早期阶段：升级功能已在虚拟机中测试，但固件尚未在真机上验证。
 
 > [!WARNING]
 > 只适用于使用 OpenWrt U-Boot UBI 布局的 XG2010G，设备名为 `gemtek,xg2010g-ubi`。不能刷到 XR1710G 等其他设备，也不能直接从原厂分区布局升级。
@@ -66,6 +66,8 @@ Gemtek XG2010G（XG(S)-PON 光猫路由一体机）专用的 ImmortalWrt 固件�
 | `use_cache` | 复用编译好的工具和编译器，相关源码或配置变化时自动重新编译。正式发布时建议取消勾选 |
 
 从头编译约需 2.5 小时，使用缓存约 1.5 小时。
+
+发布时会自动在发布说明中写入 `ota: config-epoch=N`，表示哪些旧配置仍然可用。N 来自 `package/netrivo/ota/root/etc/netrivo-ota-config-epoch`，只有新固件无法使用旧配置时才增大它：在线升级会因此默认清空用户的设置和应用。
 
 ### 本地
 

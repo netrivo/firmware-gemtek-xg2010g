@@ -321,6 +321,10 @@ jobs:
         run: |
           {
             printf '%s\n' "$RELEASE_NOTES"
+            # Tells the OTA page whether the settings of older firmware still fit
+            if ! grep -qi 'config-epoch' <<< "$RELEASE_NOTES"; then
+              printf '\nota: config-epoch=%s\n' "$(cat package/netrivo/ota/root/etc/netrivo-ota-config-epoch)"
+            fi
           } > /tmp/release_body.md
           {
             echo "body<<EOF"
