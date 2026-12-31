@@ -37,7 +37,8 @@
 #   VERSION_PRODUCT         设备产品名（默认取识别到的设备型号，写入 os-release）
 #   DEVICE_HOSTNAME         默认主机名（默认取识别到的设备型号，如 XR1710G）
 #   BUILD_TZ                日期时区（默认 Asia/Shanghai）
-#   BUILD_DATE / BUILD_TIME 构建日期 YYYYMMDD（默认取当前时间）
+#   BUILD_TIME              构建时间 YYMMDDhhmmss（默认取当前时间）
+#   RELEASE_VERSION         版本号 vX.Y.Z（默认取 docs/releases 中最新的文件名）
 #   REPO_COMMIT / UPSTREAM_COMMIT / BUILD_ID  手动指定 commit / 构建号
 #   COMMIT_LEN              commit 缩写长度（默认 8）
 #   VERSION_NUMBER / VERSION_CODE / EXTRA_IMAGE_NAME  手动指定各段
@@ -138,13 +139,8 @@ config_get_string() {
 	sed -n -e "s/^$1=\"\(.*\)\"$/\1/p" "$config_file" | head -n 1
 }
 
-build_date="${BUILD_DATE:-}"
-if [[ -z "$build_date" && -n "${BUILD_TIME:-}" ]]; then
-	build_date="${BUILD_TIME%%-*}"
-fi
-if [[ -z "$build_date" ]]; then
-	build_date="$(TZ="$build_tz" date +'%Y%m%d')"
-fi
+build_time="${BUILD_TIME:-$(TZ="$build_tz" date +'%y%m%d%H%M%S')}"
+release_version="${RELEASE_VERSION:-$(bash "$(dirname "$0")/release-version.sh")}"
 
 repo_commit="${REPO_COMMIT:-}"
 if [[ -z "$repo_commit" ]]; then
@@ -159,9 +155,9 @@ fi
 upstream_commit="${upstream_commit:-unknown}"
 
 # 完整构建号只落在 VERSION_CODE（进 /etc/openwrt_release、image info，不进文件名）
-build_id="${BUILD_ID:-${build_date}-${repo_commit}-${upstream_commit}}"
-# 文件名里只保留 “日期-本机 commit”
-version_number="${VERSION_NUMBER:-${build_date}-${repo_commit}}"
+# 文件名里只保留 vX.Y.Z.时间，OTA 按这个格式识别固件
+version_number="${VERSION_NUMBER:-${release_version}.${build_time}}"
+build_id="${BUILD_ID:-${version_number}-${repo_commit}-${upstream_commit}}"
 version_code="${VERSION_CODE:-${build_id}}"
 extra_image_name="${EXTRA_IMAGE_NAME:-}"
 if grep -Fqx 'CONFIG_PACKAGE_naoki66-ap-defaults=y' "$config_file"; then

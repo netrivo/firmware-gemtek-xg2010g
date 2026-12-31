@@ -9,11 +9,11 @@
  * to pick an image is to match the device profile token embedded in the
  * asset name, not the release tag or the release date.
  *
- * Asset name format produced by include/image.mk:
- *   immortalwrt-netrivo-YYYYMMDD-<repo-commit>-airoha-an7581-<profile>-squashfs-sysupgrade.itb
+ * Asset name format, given to the image when it is published:
+ *   netrivo-<device>-vX.Y.Z.YYMMDDhhmmss.itb
  *
- * <profile> is the device profile name (DEVICE_<vendor>_<model>), which is
- * exactly the board compatible string with ',' replaced by '_'.
+ * RELEASE_DEVICES maps the board compatible string, with ',' replaced by
+ * '_', to <device>. A board that is not listed is never offered an image.
  */
 
 import { popen, readfile, writefile, mkdir, stat, unlink, rename } from 'fs';
@@ -145,7 +145,12 @@ const DEVICE_SEEDS = {
 	'nokia_xg-040g-tf-ubi': '040-tf.config'
 };
 
-const IMAGE_RE = /-([0-9]{8})-([0-9a-f]{6,40})(-ap)?-airoha-an7581-([a-z0-9_-]+)-squashfs-sysupgrade\.itb$/;
+/* Device profile token -> device in the release asset name. */
+const RELEASE_DEVICES = {
+	'gemtek_xg2010g-ubi': 'xg2010g'
+};
+
+const IMAGE_RE = /^netrivo-([a-z0-9-]+)-(v[0-9]+\.[0-9]+\.[0-9]+)\.([0-9]{12})\.itb$/;
 const VARIANT_FILE = '/usr/share/netrivo-firmware/variant';
 
 /* --- BEGIN firmware-variant --- */
@@ -158,8 +163,8 @@ function firmware_variant() {
 
 function matches_firmware(name, cur) {
 	const m = match(name ?? '', IMAGE_RE);
-	return (cur.variant === 'ap' || cur.variant === 'router') && m &&
-		m[4] === cur.token && (m[3] ? 'ap' : 'router') === cur.variant;
+	return cur.variant === 'router' && m != null &&
+		m[1] === RELEASE_DEVICES[cur.token];
 }
 
 function checksum_seed(cur) {
@@ -510,16 +515,15 @@ function device_info() {
 	const board = trim(readfile('/tmp/sysinfo/board_name') ?? '');
 	const variant = firmware_variant();
 	const rel = release_info();
-	/* DISTRIB_RELEASE is CONFIG_VERSION_NUMBER, e.g. 20261108-665113a8 and
-	 * therefore has exactly the same date/commit pair as the image name.
-	 * DISTRIB_REVISION only holds the git hash, /etc/openwrt_version holds
-	 * the full 20261108-665113a8-<upstream> build id. */
+	/* DISTRIB_RELEASE is CONFIG_VERSION_NUMBER, e.g. v1.1.0.261231143000,
+	 * exactly the version in the image name. /etc/openwrt_version holds the
+	 * full build id, the version followed by -<commit>-<upstream>. */
 	const release_version = trim(rel.DISTRIB_RELEASE ?? '');
 	const full_version = trim(readfile('/etc/openwrt_version') ?? '');
-	let m = match(release_version, /^([0-9]{8})-([0-9a-f]{6,40})$/);
+	let m = match(release_version, /^(v[0-9]+\.[0-9]+\.[0-9]+)\.([0-9]{12})$/);
 
 	if (!m)
-		m = match(full_version, /^([0-9]{8})-([0-9a-f]{6,40})/);
+		m = match(full_version, /^(v[0-9]+\.[0-9]+\.[0-9]+)\.([0-9]{12})/);
 
 	const firmware_epoch = epoch_value(readfile('/rom' + CONFIG_EPOCH_FILE));
 
@@ -531,8 +535,7 @@ function device_info() {
 		description: rel.DISTRIB_DESCRIPTION ?? '',
 		revision: release_version || full_version || (rel.DISTRIB_REVISION ?? ''),
 		version: release_version,
-		date: m ? m[1] : '',
-		commit: m ? m[2] : '',
+		date: m ? m[2] : '',
 		firmware_epoch: firmware_epoch,
 		/* Installing the new OTA package on an old image must not label that
 		 * image's old configuration with the package's shipped epoch. */
@@ -654,8 +657,7 @@ function write_json_file(path, value) {
 /* --- BEGIN release-order (extracted verbatim by test-version-order.js) ---
  * GitHub lists /releases by created_at, which is NOT the publish order: a
  * draft created in the morning but published in the afternoon still ranks
- * first. Image names only carry YYYYMMDD-<commit>, so two releases issued on
- * the same day cannot be told apart from the version string alone.
+ * first. The time in an image name is when it was built, not published.
  * published_at has second precision and is the primary key; created_at, the
  * monotonically increasing release id, the tag and the asset name break ties
  * for API mirrors that strip fields.
@@ -759,9 +761,8 @@ function pick_update(cands, cur) {
 		update = true;
 	else
 		/* Running build is outside the 20-release window (or is a local build
-		 * carrying a version string): fall back to the date/commit rule. */
-		update = (latest.date > cur.date) ||
-			(latest.date === cur.date && latest.commit !== cur.commit);
+		 * carrying a version string): compare the build times. */
+		update = latest.date > cur.date;
 
 	return { latest: latest, update: update, index: index };
 }
@@ -1407,9 +1408,8 @@ function collect_release(repo, api, cur, token, reveal) {
 
 			push(cands, {
 				variant: cur.variant,
-				date: m[1],
-				commit: m[2],
-				version: m[1] + '-' + m[2],
+				date: m[3],
+				version: m[2] + '.' + m[3],
 				name: asset.name,
 				url: download_base ? (download_base + '/' + asset.name) : asset.browser_download_url,
 				/* Keep the GitHub URL even when a flat CDN is preferred, so a

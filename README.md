@@ -49,6 +49,7 @@ Gemtek XG2010G（XG(S)-PON 光猫路由一体机）专用的 ImmortalWrt 固件�
 | `package/netrivo/` | 本项目的系统功能：光猫（`onu`、`pon`）、升级保留应用（`apps`）、`ota`、`overview`、`store`、`theme` |
 | `feeds.conf.default` | 外部软件源，每个都固定到具体提交 |
 | `patches/feeds/` | 对外部软件源的补丁，编译时自动应用 |
+| `docs/releases/` | 每个版本的发布说明 |
 | `UPSTREAM` | 所基于的上游版本 |
 
 其余目录来自 ImmortalWrt。商店应用各有独立仓库：[EasyTier](https://github.com/netrivo/luci-app-easytier)、[HomeProxy](https://github.com/netrivo/luci-app-homeproxy)、[Lucky](https://github.com/netrivo/luci-app-lucky)、[PushBot](https://github.com/netrivo/luci-app-pushbot)。
@@ -66,6 +67,8 @@ Gemtek XG2010G（XG(S)-PON 光猫路由一体机）专用的 ImmortalWrt 固件�
 | `use_cache` | 复用编译好的工具和编译器，相关源码或配置变化时自动重新编译。正式发布时建议取消勾选 |
 
 从头编译约需 2.5 小时，使用缓存约 1.5 小时。
+
+发布说明在 [docs/releases/](docs/releases/)，每个版本一个文件，文件名就是版本号，发布前先写好并提交。固件版本为 `v1.1.0.261231143000`（最后是编译时间，年份取后两位）。
 
 发布时会自动在发布说明中写入 `ota: config-epoch=N`，表示哪些旧配置仍然可用。N 来自 `package/netrivo/ota/root/etc/netrivo-ota-config-epoch`，只有新固件无法使用旧配置时才增大它：在线升级会因此默认清空用户的设置和应用。
 
@@ -91,7 +94,7 @@ make -j$(nproc) world 2>&1 | tee build.log
 
 ## 刷写
 
-- 从同布局的系统升级：LuCI「系统 → 备份/升级」，选择 `*-gemtek_xg2010g-ubi-squashfs-sysupgrade.itb`。
+- 从同布局的系统升级：LuCI「系统 → 备份/升级」，选择 `netrivo-xg2010g-*.itb`。
 - 首次刷写：先用串口确认启动状态，并备份原厂 NAND 的全部分区。
 
 ## 致谢与许可证
