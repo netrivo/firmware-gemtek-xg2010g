@@ -1,0 +1,19 @@
+luci-app-ota
+============
+
+This package is a modified version of an open source package
+published by naoki66 as part of the XG2010G firmware release "20261224" of
+https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed
+
+It was recovered from the installed files of that firmware image. Licenses
+are those declared in the image's package database:
+
+  luci-app-ota          from luci-app-naoki66-ota 1.0.0-r8       Apache-2.0
+
+Changes made by netrivo (2026-12-30)
+------------------------------------
+- Renamed packages, files, ubus objects, UCI configs and paths from naoki66 to netrivo.
+- OTA and bootloader updates look at netrivo/firmware-gemtek-xg2010g instead of the original repository.
+- Release metadata and checksums are no longer requested through the gh-proxy.com proxy.
+- Removed the donation section and its images.
+- Rewrote the package Makefiles.

@@ -1,0 +1,52 @@
+msgid ""
+msgstr ""
+"Language: zh_Hans\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "Dashboard"
+msgstr "控制面板"
+
+msgid "Go to password configuration..."
+msgstr "转到密码配置…"
+
+msgid "JavaScript required!"
+msgstr "需要 JavaScript！"
+
+msgid "No password set!"
+msgstr "未设置密码！"
+
+msgid "Password"
+msgstr "密码"
+
+msgid "Restore default"
+msgstr "恢复默认"
+
+msgid "There is no password set on this router. Please configure a root password to protect the web interface."
+msgstr "尚未设置密码。请设置管理员密码以保护此设备。"
+
+msgid "You must enable JavaScript in your browser or LuCI will not work properly."
+msgstr "必须开启浏览器的 JavaScript 支持，否则 LuCI 无法正常工作。"
+
+msgid "Release notes"
+msgstr "更新日志"
+
+msgid "Check for updates"
+msgstr "检查更新"
+
+msgid "Latest stable version"
+msgstr "最新稳定版"
+
+msgid "Reload page"
+msgstr "重新加载页面"
+
+msgid "Installation log"
+msgstr "安装日志"
+
+msgid "The update was interrupted. Check the installed version before trying again."
+msgstr "更新已中断。重试前请检查已安装的版本。"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Close"
+msgstr "关闭"

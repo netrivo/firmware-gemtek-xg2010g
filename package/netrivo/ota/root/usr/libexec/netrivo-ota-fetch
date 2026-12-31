@@ -1,0 +1,80 @@
+#!/bin/sh
+#
+# Background download helper for luci-app-ota.
+#
+# Usage:
+#   netrivo-ota-fetch <output> <result> <insecure> <family> <url> \
+#                     [<family> <url> ...]
+#
+# <insecure> of "1" disables certificate verification, mirroring the
+# no_check_certificate option of /etc/config/netrivo-ota.
+# <family> pins the address family for the URL that follows it: "4" -> IPv4,
+# "6" -> IPv6, "1" is the older IPv4-only spelling, anything else lets
+# uclient-fetch decide. A broken IPv6 route to a line would otherwise stall
+# until the timeout while the others are fine.
+#
+# Every URL is one candidate line; the helper walks them in order. An existing
+# <output> is resumed with -c, so a transfer that died halfway keeps its bytes
+# when the next line is tried (uclient-fetch restarts from zero on its own when
+# the server ignores the Range header). The last line that completes wins.
+#
+# Writes to <result>:
+#   ok\n<sha256>\n<line-index>\n<attempts>   transfer completed
+#   failed\n<attempts>                      every line failed
+#
+# The rpcd backend only decides whether the checksum matches the value
+# published by the release API; this helper never trusts its arguments as
+# anything but file names and URLs chosen by the backend.
+
+out="$1"
+res="$2"
+ins="$3"
+
+shift 3 2>/dev/null || exit 1
+
+[ -n "$out" ] && [ -n "$res" ] && [ $# -ge 2 ] || exit 1
+
+log=$(mktemp /tmp/netrivo-ota-fetch.XXXXXX) || exit 1
+trap 'rm -f "$log"' EXIT
+
+tls=""
+[ "$ins" = "1" ] && tls="--no-check-certificate"
+
+rm -f "$res"
+
+idx=0
+attempts=0
+
+while [ $# -ge 2 ]; do
+	fam="$1"
+	url="$2"
+	shift 2
+
+	attempts=$((attempts + 1))
+
+	case "$fam" in
+	4|1) f="-4";;
+	6) f="-6";;
+	*) f="";;
+	esac
+
+	# Resume only when there is something to resume; a fresh start must not
+	# send a Range header (some mirrors answer 416 to "bytes=0-").
+	cont=""
+	[ -s "$out" ] && cont="-c"
+
+	if /bin/uclient-fetch -q $cont $f $tls --timeout=120 -O "$out" "$url" \
+		>"$log" 2>&1; then
+		sha=$(sha256sum "$out" 2>/dev/null | cut -d' ' -f1)
+
+		if [ -n "$sha" ]; then
+			printf 'ok\n%s\n%s\n%s\n' "$sha" "$idx" "$attempts" > "$res"
+			exit 0
+		fi
+	fi
+
+	idx=$((idx + 1))
+done
+
+printf 'failed\n%s\n' "$attempts" > "$res"
+exit 1

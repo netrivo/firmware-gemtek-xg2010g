@@ -1,0 +1,415 @@
+msgid ""
+msgstr ""
+"Language: zh_Hans\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgid "%d min %d sec ago"
+msgstr "%d 分 %d 秒前"
+
+msgid "%d min ago"
+msgstr "%d 分钟前"
+
+msgid "%d sec ago"
+msgstr "%d 秒前"
+
+msgid "AP Mode Acceleration"
+msgstr "AP模式加速"
+
+msgid "Activated"
+msgstr "已激活"
+
+msgid "Airtime"
+msgstr "空口效率"
+
+msgid "Available"
+msgstr "可用"
+
+msgid "Bound"
+msgstr "已绑定"
+
+msgid "Bound device"
+msgstr "绑定设备"
+
+msgid "Bound / total PPE flows"
+msgstr "已绑定 / PPE 总表项"
+
+msgid "CPU Temperature"
+msgstr "CPU 温度"
+
+msgid "Clients"
+msgstr "客户端"
+
+msgid "Critical"
+msgstr "危险"
+
+msgid "Crypto Engine"
+msgstr "加密引擎"
+
+msgid "Device"
+msgstr "设备"
+
+msgid "Disabled"
+msgstr "已禁用"
+
+msgid "Driver unavailable"
+msgstr "驱动未加载"
+
+msgid "Enabled"
+msgstr "已启用"
+
+msgid "Ethernet"
+msgstr "以太网"
+
+msgid "Failed"
+msgstr "失败"
+
+msgid "Fair"
+msgstr "一般"
+
+msgid "Firmware"
+msgstr "固件"
+
+msgid "Clock"
+msgstr "时钟"
+
+msgid "Flow Offload"
+msgstr "硬件流量加速"
+
+msgid "Good"
+msgstr "良好"
+
+msgid "gap since previous sample %dm %ds"
+msgstr "距上一采样 %d分%d秒"
+
+msgid "HW Buffer"
+msgstr "硬件缓冲"
+
+msgid "HW forwarding share"
+msgstr "硬件转发占比"
+
+msgid "Index"
+msgstr "索引"
+
+msgid "CPU history range"
+msgstr "CPU 历史范围"
+
+msgid "Last 5 min"
+msgstr "近 5 分钟"
+
+msgid "Last 20 min"
+msgstr "近 20 分钟"
+
+msgid "Waiting for CPU samples"
+msgstr "正在积累 CPU 样本"
+
+msgid "CPU sampling unavailable"
+msgstr "CPU 采样不可用"
+
+msgid "CPU data is stale"
+msgstr "CPU 数据已过期"
+
+msgid "Just sampled"
+msgstr "刚刚采样"
+
+msgid "%d s ago"
+msgstr "%d 秒前采样"
+
+msgid "Last sample"
+msgstr "最后一次采样"
+
+msgid "Latest 10 s"
+msgstr "最近 10 秒"
+
+msgid "Load average (1 / 5 / 15 min)"
+msgstr "负载均值（1 / 5 / 15 分钟）"
+
+msgid "Internal Switch"
+msgstr "内部交换"
+
+msgid "NPU & Offload Engine"
+msgstr "NPU硬件引擎"
+
+msgid "NPU Clock / Cores"
+msgstr "NPU 时钟 / 核心"
+
+msgid "NPU Status"
+msgstr "NPU 状态"
+
+msgid "NPU device ready"
+msgstr "NPU 设备就绪"
+
+msgid "New Flow"
+msgstr "新连接"
+
+msgid "No clients"
+msgstr "无客户端"
+
+msgid "No data"
+msgstr "无数据"
+
+msgid "No entries"
+msgstr "无条目"
+
+msgid "No netdev"
+msgstr "无网络设备"
+
+msgid "Normal"
+msgstr "正常"
+
+msgid "Not Activated"
+msgstr "未激活"
+
+msgid "Not bound"
+msgstr "未绑定"
+
+msgid "now"
+msgstr "现在"
+
+msgid "Offload Statistics"
+msgstr "卸载统计"
+
+msgid "openssl-util not installed"
+msgstr "未安装 openssl-util"
+
+msgid "Original Flow"
+msgstr "原始连接"
+
+msgid "PPE Flow Offload Entries"
+msgstr "PPE 硬件加速表"
+
+msgid "PPE1 table"
+msgstr "PPE1 表区"
+
+msgid "PPE2 table"
+msgstr "PPE2 表区"
+
+msgid "PSE shared buffer"
+msgstr "PSE 共享缓冲"
+
+msgid "Peak"
+msgstr "峰值"
+
+msgid "Peak core"
+msgstr "最高核"
+
+msgid "Poor"
+msgstr "较差"
+
+msgid "Reserved Memory"
+msgstr "NPU 内存"
+
+msgid "Retry"
+msgstr "重传"
+
+msgid "Shared DRAM"
+msgstr "共享 DRAM"
+
+msgid "Signal"
+msgstr "信号"
+
+msgid "State"
+msgstr "状态"
+
+msgid "TX"
+msgstr "发送"
+
+msgid "TX Token Pool"
+msgstr "TX Token 池"
+
+msgid "Total"
+msgstr "总计"
+
+msgid "Type"
+msgstr "类型"
+
+msgid "Unbound"
+msgstr "未绑定"
+
+msgid "Unknown"
+msgstr "未知"
+
+msgid "Updated %s"
+msgstr "更新于 %s"
+
+msgid "Uptime"
+msgstr "已运行时长"
+
+msgid "VLAN Offload"
+msgstr "VLAN 标签卸载"
+
+msgid "Warning"
+msgstr "警告"
+
+msgid "WiFi Band Details"
+msgstr "WiFi 频段明细表"
+
+msgid "cores"
+msgstr "核"
+
+msgid "Cores"
+msgstr "核心"
+
+msgid "flows"
+msgstr "流"
+
+msgid "showing"
+msgstr "显示"
+
+msgid "used"
+msgstr "已用"
+
+msgid "Ethernet Ports"
+msgstr "以太网端口"
+
+msgid "Port"
+msgstr "端口"
+
+msgid "Path"
+msgstr "硬件路径"
+
+msgid "Link"
+msgstr "连接状态"
+
+msgid "Speed / Duplex"
+msgstr "协商速率 / 双工"
+
+msgid "RX / TX bytes"
+msgstr "接收 / 发送字节"
+
+msgid "RX / TX packets"
+msgstr "接收 / 发送包数"
+
+msgid "RX / TX errors"
+msgstr "接收 / 发送错误"
+
+msgid "RX / TX dropped"
+msgstr "接收 / 发送丢包"
+
+msgid "Port data unavailable"
+msgstr "端口数据不可用"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "PPE table unavailable"
+msgstr "PPE 硬件加速表不可用"
+
+msgid "No matching flows"
+msgstr "没有匹配的流条目"
+
+msgid "Packets"
+msgstr "包数"
+
+msgid "Bytes"
+msgstr "字节数"
+
+msgid "All states"
+msgstr "全部状态"
+
+msgid "All types"
+msgstr "全部类型"
+
+msgid "Show UNB with zero packets and bytes (%s)"
+msgstr "显示包数和字节数均为 0 的 UNB（%s 条）"
+
+msgid "Rapid sampling"
+msgstr "密集采样"
+
+msgid "Rapid sampling (%s s)"
+msgstr "密集采样（%s 秒）"
+
+msgid "PPE sample %s"
+msgstr "PPE 采样 %s"
+
+msgid "Last FIN seen %s"
+msgstr "最近观察到 FIN：%s"
+
+msgid "PPE refresh failed"
+msgstr "PPE 刷新失败"
+
+msgid "Previous page"
+msgstr "上一页"
+
+msgid "Next page"
+msgstr "下一页"
+
+msgid "Status"
+msgstr "状态"
+
+msgid "PHY / Expected"
+msgstr "协商 / 预期速率"
+
+msgid "Frame Engine"
+msgstr "帧引擎"
+
+msgid "TX packets"
+msgstr "TX 报文"
+
+msgid "RX packets"
+msgstr "RX 报文"
+
+msgid "No port"
+msgstr "无端口"
+
+msgid "CDM Engines"
+msgstr "CDM 引擎"
+
+msgid "CPU path"
+msgstr "CPU 路径"
+
+msgid "HW forwarded"
+msgstr "硬件转发"
+
+msgid "CPU dropped"
+msgstr "CPU 丢弃"
+
+msgid "HW dropped"
+msgstr "硬件丢弃"
+
+msgid "HW fast path"
+msgstr "硬件快速路径"
+
+msgid "HW fast dropped"
+msgstr "硬件快速路径丢弃"
+
+msgid "Per-CPU RX"
+msgstr "各 CPU 接收"
+
+msgid "Since boot"
+msgstr "自启动累计"
+
+msgid "Zero-L2"
+msgstr "空 L2 表项"
+
+msgid "Frame Engine counters are unavailable on this build."
+msgstr "此构建无法读取帧引擎计数器。"
+
+msgid "Frame Engine counters need the devmem applet (CONFIG_BUSYBOX_CONFIG_DEVMEM) and /dev/mem; neither is available on this build."
+msgstr "帧引擎计数器需要 busybox 的 devmem 小程序（CONFIG_BUSYBOX_CONFIG_DEVMEM）和 /dev/mem，此构建两者都不具备。"
+
+msgid "Frequency band"
+msgstr "频段"
+
+msgid "Link up"
+msgstr "已连接"
+
+msgid "Link down"
+msgstr "未连接"
+
+msgid "Transmitted"
+msgstr "已发送"
+
+msgid "Active sessions"
+msgstr "活跃会话"
+
+msgid "Cumulative IRQs"
+msgstr "加速累计"
+
+msgid "Processor"
+msgstr "处理器"
+
+msgid "Dropped"
+msgstr "丢弃"
+
+msgid "Average CPU usage"
+msgstr "平均 CPU 使用率"

@@ -1,0 +1,28 @@
+{
+  "name": "lucky",
+  "title": "Lucky",
+  "title_en": "Lucky",
+  "entry": "/cgi-bin/luci/admin/services/lucky",
+  "author": "古大羊(gdy666)",
+  "website": "https://lucky666.cn/",
+  "version": "3.5.0",
+  "description": "端口转发、动态域名、反向代理、STUN 内网穿透。",
+  "description_en": "Port forwarding, DDNS, reverse proxy and STUN traversal.",
+  "tags": [
+    "net",
+    "tool"
+  ],
+  "depends": [
+    "luci-app-lucky",
+    "luci-i18n-lucky-zh-cn",
+    "lucky"
+  ],
+  "uci": "lucky",
+  "release": 0,
+  "arch": [
+    "aarch64"
+  ],
+  "icon": "",
+  "time": 1798588800,
+  "core": "lucky"
+}

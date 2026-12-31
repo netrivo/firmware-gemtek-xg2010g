@@ -1,0 +1,28 @@
+{
+  "name": "easytier",
+  "title": "EasyTier 异地组网",
+  "title_en": "EasyTier",
+  "entry": "/cgi-bin/luci/admin/vpn/easytier",
+  "author": "EasyTier",
+  "website": "https://easytier.cn/",
+  "version": "2.7.0",
+  "description": "去中心化的异地组网工具，把不同地方的设备连成一个局域网。",
+  "description_en": "Decentralized mesh VPN that joins devices in different places into one LAN.",
+  "tags": [
+    "net",
+    "networking"
+  ],
+  "depends": [
+    "easytier-noweb",
+    "luci-app-easytier",
+    "luci-i18n-easytier-zh-cn"
+  ],
+  "uci": "easytier",
+  "release": 0,
+  "arch": [
+    "aarch64"
+  ],
+  "icon": "",
+  "time": 1798588800,
+  "core": "easytier-noweb"
+}

@@ -1,0 +1,59 @@
+config ota 'settings'
+	option enabled '1'
+	# GitHub repository that publishes the firmware releases.
+	option repo 'netrivo/firmware-gemtek-xg2010g'
+	# API endpoint. Replace with a mirror when api.github.com is unreachable.
+	option api_url 'https://api.github.com'
+	# Optional GitHub personal access token for authenticated API requests.
+	# Sent only to api.github.com, never to download mirrors or custom hosts.
+	option github_token ''
+	# Optional flat CDN mirror that holds the same .itb files, e.g.
+	# https://cdn.example.com/firmware . The image is fetched from
+	# <download_base>/<asset-name>; empty means download from GitHub Releases.
+	option download_base ''
+	# Optional self-hosted mirror lines, comma or space separated, e.g.
+	# 'https://ota1.example.com https://ota2.example.com'. Every base becomes
+	# TWO rows in the latency table -- one probed over IPv4, one over IPv6 --
+	# and is used exactly like the public gh-proxies, but with a short path:
+	# the asset comes from <base>/<asset-name>, the release list from
+	# <base>/a/repos/<owner>/<repo>/releases. Splitting the families lets the
+	# table show a host as reachable on IPv4 while its IPv6 route is broken.
+	# The lowest-latency line wins the automatic pick. Empty disables it.
+	option self_mirror ''
+	# Release channel: stable (GitHub prereleases hidden) or beta (prereleases
+	# included). The OTA page's 正式版 / 测试版 switch writes this option.
+	# Leave empty to keep honouring include_prerelease below.
+	option channel 'stable'
+	# Include pre-releases in the update check (legacy switch; channel wins).
+	option include_prerelease '0'
+	# Pace only the automatic login reminder for a fresh release: about 5% of
+	# devices (stable per-unit hash) are told on login while the release is
+	# younger than canary_window. The OTA page never hides the release, and an
+	# explicit 检查更新 lifts the pacing for that unit for good. Set to 0 to
+	# remind every device right away.
+	option canary '1'
+	# Pacing window in seconds (default 2 hours). Once it has passed, every
+	# device is reminded on login.
+	option canary_window '7200'
+	# Release manifest (P0). Each release may attach manifest.json and an
+	# optional detached manifest.json.sig signed with usign. The public key is
+	# expected in the image (or at this path). Without a key/signature the
+	# manifest is still used for pinning, but marked unsigned.
+	option manifest_pubkey '/etc/netrivo-ota-manifest.pub'
+	# Refuse updates whose release has no valid signed manifest. Enable only
+	# after every release carries manifest.json + manifest.json.sig.
+	option require_manifest_signature '0'
+	# Reuse a successful check for this many seconds. The effective value is
+	# jittered per device to base/2..base*1.5, so 7200 means every unit
+	# re-checks every 1-3 hours. Lower it (e.g. 3600) for faster discovery,
+	# raise it (21600) to be gentler on the GitHub quota.
+	option cache_ttl '7200'
+	# Show the login notice once per LuCI login session.
+	option auto_check '1'
+	# Set to 1 only when the router cannot validate the TLS certificate
+	# (applies to the update check and to the image download).
+	option no_check_certificate '0'
+	# Set to 1 when the uplink has an IPv6 default route that cannot reach the
+	# mirrors (Cloudflare in particular): uclient-fetch would otherwise try AAAA
+	# first, stall until the timeout and report every CDN line as dead.
+	option force_ipv4 '0'

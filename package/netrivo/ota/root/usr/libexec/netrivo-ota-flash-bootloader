@@ -1,0 +1,150 @@
+#!/bin/sh
+
+set -eu
+
+usage() {
+	echo "usage: $0 <board_name> <image> [bl2-image]" >&2
+	exit 2
+}
+
+[ "$#" -ge 2 ] && [ "$#" -le 3 ] || usage
+
+board="$1"
+image="$2"
+bl2_image="${3:-}"
+work="/tmp/netrivo-ota-bootloader"
+mkdir -p "$work"
+
+fail() {
+	echo "$*" >&2
+	exit 1
+}
+
+rollback_bl2_and_fip() {
+	reason="$1"
+	ubi_vol="$2"
+	bl2_failed=0
+	fip_failed=0
+
+	mtd write "$work/bl2.backup" bl2 || bl2_failed=1
+	ubiupdatevol "$ubi_vol" "$work/fip.backup" || fip_failed=1
+
+	[ "$bl2_failed" -eq 0 ] || fail "$reason, BL2 rollback failed"
+	[ "$fip_failed" -eq 0 ] || fail "$reason, FIP rollback failed"
+	fail "$reason, previous bootloader restored"
+}
+
+case "$board" in
+	gemtek,xr1710g)
+		[ -z "$bl2_image" ] || fail "XR1710G only accepts a chainloader image"
+		target=chainloader
+		max_size=$((0x100000))
+		;;
+	gemtek,xg2010g-ubi|nokia,xg-040g-md-ubi|nokia,xg-040g-tf-ubi)
+		[ -n "$bl2_image" ] || fail "BL2 image is required for this board"
+		target=bl2
+		max_size=$((0x100000))
+		;;
+	*)
+		fail "unsupported board: $board"
+		;;
+esac
+
+[ -f "$image" ] && [ -s "$image" ] || fail "bootloader image is missing"
+[ "$(stat -c %s "$image")" -le "$max_size" ] || fail "bootloader image exceeds $max_size bytes"
+
+mtd_index=""
+for entry in /sys/class/mtd/mtd[0-9]*; do
+	[ -r "$entry/name" ] || continue
+	[ "$(cat "$entry/name")" = "$target" ] || continue
+	mtd_index="${entry##*mtd}"
+	break
+done
+[ -n "$mtd_index" ] || fail "MTD partition '$target' was not found"
+
+if [ "$target" = chainloader ]; then
+	[ "$(cat "/sys/class/mtd/mtd$mtd_index/size")" -eq "$max_size" ] || fail "chainloader partition is not exactly 1 MiB"
+	[ "$(dd if="$image" bs=1 count=4 2>/dev/null | hexdump -v -e '4/1 "%02x"')" = 27051956 ] || fail "chainloader uImage header is invalid"
+	[ "$(dd if="$image" bs=1 skip=8448 count=4 2>/dev/null | hexdump -v -e '4/1 "%02x"')" = d00dfeed ] || fail "chainloader FIT header is invalid"
+	dd if="/dev/mtd$mtd_index" of="$work/chainloader.backup" bs=4096 count=256 2>/dev/null || fail "could not back up chainloader"
+	[ "$(stat -c %s "$work/chainloader.backup")" -eq "$max_size" ] || fail "chainloader backup is incomplete"
+	if ! mtd write "$image" chainloader; then
+		mtd write "$work/chainloader.backup" chainloader || fail "chainloader write failed and rollback failed"
+		fail "chainloader write failed, previous chainloader restored"
+	fi
+	if ! dd if="/dev/mtd$mtd_index" of="$work/chainloader.readback" bs=4096 count=$((($(stat -c %s "$image") + 4095) / 4096)) 2>/dev/null; then
+		mtd write "$work/chainloader.backup" chainloader || fail "chainloader readback failed and rollback failed"
+		fail "chainloader readback failed, previous chainloader restored"
+	fi
+	head -c "$(stat -c %s "$image")" "$work/chainloader.readback" > "$work/chainloader.verify"
+	if ! cmp -s "$image" "$work/chainloader.verify"; then
+		mtd write "$work/chainloader.backup" chainloader || fail "chainloader verification failed and rollback failed"
+		fail "chainloader readback verification failed, previous chainloader restored"
+	fi
+	sync
+	exit 0
+fi
+
+[ "$(stat -c %s "$bl2_image")" -eq $((0x20000)) ] || fail "BL2 first-block image must be exactly 128 KiB"
+[ "$(cat "/sys/class/mtd/mtd$mtd_index/size")" -eq $((0x20000)) ] || fail "BL2 partition is not exactly 128 KiB"
+[ "$(cat "/sys/class/mtd/mtd$mtd_index/erasesize")" -eq $((0x20000)) ] || fail "BL2 eraseblock is not 128 KiB"
+[ -r "/sys/class/mtd/mtd$mtd_index/bad_blocks" ] || fail "BL2 bad-block status is unavailable"
+[ "$(cat "/sys/class/mtd/mtd$mtd_index/bad_blocks")" -eq 0 ] || fail "BL2 eraseblock is marked bad"
+
+ubi_device=""
+for entry in /sys/class/ubi/ubi[0-9]*; do
+	[ -r "$entry/mtd_num" ] || continue
+	ubi_mtd="$(cat "$entry/mtd_num")"
+	[ -r "/sys/class/mtd/mtd$ubi_mtd/name" ] || continue
+	[ "$(cat "/sys/class/mtd/mtd$ubi_mtd/name")" = ubi ] || continue
+	ubi_device="${entry##*/}"
+	break
+done
+[ -n "$ubi_device" ] || fail "UBI device for the 'ubi' MTD partition was not found"
+
+ubi_volume=""
+for entry in "/sys/class/ubi/$ubi_device"_[0-9]*; do
+	[ -r "$entry/name" ] || continue
+	[ "$(cat "$entry/name")" = fip ] || continue
+	ubi_volume="/dev/${entry##*/}"
+	volume_sysfs="$entry"
+	break
+done
+[ -n "$ubi_volume" ] || fail "existing UBI fip volume is required for an online update"
+[ "$(cat "$volume_sysfs/type")" = static ] || fail "UBI fip volume is not static"
+volume_bytes=$(($(cat "$volume_sysfs/reserved_ebs") * $(cat "$volume_sysfs/usable_eb_size")))
+image_size="$(stat -c %s "$image")"
+[ "$image_size" -le "$volume_bytes" ] || fail "FIP image exceeds the existing UBI volume"
+
+dd if="/dev/mtd$mtd_index" of="$work/bl2.backup" bs=131072 count=1 2>/dev/null || fail "could not back up BL2"
+[ "$(stat -c %s "$work/bl2.backup")" -eq $((0x20000)) ] || fail "BL2 backup is incomplete"
+dd if="$ubi_volume" of="$work/fip.backup" bs=65536 2>/dev/null || fail "could not back up FIP"
+[ -s "$work/fip.backup" ] || fail "FIP backup is empty"
+
+if ! ubiupdatevol "$ubi_volume" "$image"; then
+	ubiupdatevol "$ubi_volume" "$work/fip.backup" || fail "FIP write failed and rollback failed"
+	fail "FIP write failed, previous FIP restored"
+fi
+if ! dd if="$ubi_volume" of="$work/fip.readback" bs=65536 count=$(((image_size + 65535) / 65536)) 2>/dev/null ||
+   ! head -c "$image_size" "$work/fip.readback" > "$work/fip.verify"; then
+	ubiupdatevol "$ubi_volume" "$work/fip.backup" || fail "FIP readback failed and rollback failed"
+	fail "FIP readback failed, previous FIP restored"
+fi
+if ! cmp -s "$image" "$work/fip.verify"; then
+	ubiupdatevol "$ubi_volume" "$work/fip.backup" || fail "FIP verification failed and rollback failed"
+	fail "FIP readback verification failed, previous FIP restored"
+fi
+
+if ! mtd write "$bl2_image" bl2; then
+	rollback_bl2_and_fip "BL2 write failed" "$ubi_volume"
+fi
+
+if ! dd if="/dev/mtd$mtd_index" of="$work/bl2.readback" bs=131072 count=1 2>/dev/null; then
+	rollback_bl2_and_fip "BL2 readback failed" "$ubi_volume"
+fi
+if ! cmp -s "$bl2_image" "$work/bl2.readback"; then
+	rollback_bl2_and_fip "BL2 readback verification failed" "$ubi_volume"
+fi
+
+sync
+exit 0

@@ -1,0 +1,25 @@
+luci-theme-netrivo
+==================
+
+This package is a modified version of an open source package
+published by naoki66 as part of the XG2010G firmware release "20261224" of
+https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed
+
+It was recovered from the installed files of that firmware image. Licenses
+are those declared in the image's package database:
+
+  luci-theme-netrivo            from luci-theme-naoki66 0.2.0-r1         Apache-2.0, GPL-3.0-or-later
+
+luci-theme-netrivo also contains work from:
+  luci-theme-carbon    https://github.com/mrjoechen/luci-theme-carbon
+  luci-theme-vantage   https://github.com/anothaDev/luci-theme-vantage
+  luci-theme-argon     Copyright 2025 Jerrykuku
+  luci-theme-material  Copyright 2015 Lutty Yang
+  culori               Copyright (c) 2018 Dan Burzo (MIT)
+Notices inside the individual files remain in effect.
+
+Changes made by netrivo (2026-12-30)
+------------------------------------
+- Renamed packages, files, ubus objects, UCI configs and paths from naoki66 to netrivo.
+- Removed the bundled Google Sans and TypoGraphica font files; system fonts are used.
+- Rewrote the package Makefiles and rebuilt the zh_Hans .po files from the compiled catalogs.

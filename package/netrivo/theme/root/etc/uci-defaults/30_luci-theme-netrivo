@@ -1,0 +1,23 @@
+#!/bin/sh
+# Register the Carbon shell, retaining existing layout settings on upgrade.
+[ -e /etc/config/netrivo ] || touch /etc/config/netrivo || exit 1
+if ! uci -q get netrivo.dashboard >/dev/null; then
+ uci set netrivo.dashboard=dashboard
+ uci set 'netrivo.dashboard.monitor=traffic:auto resources netpath'
+ uci set 'netrivo.dashboard.tiles=wifi'
+ uci set 'netrivo.dashboard.details=interfaces clients firewall'
+ uci set netrivo.dashboard.layout_version=2
+ uci set 'netrivo.dashboard.sections=monitor tiles details'
+ uci set netrivo.dashboard.hero=1
+ uci commit netrivo
+fi
+sh /usr/share/netrivo/migrate-layout.sh || exit 1
+uci set luci.themes.netrivo=/luci-static/netrivo
+# Retire the legacy selector and migrate it when upgrading from Argon.
+uci -q delete luci.themes.Argon || :
+uci -q delete luci.themes.argon || :
+if [ "$PKG_UPGRADE" != 1 ] || [ "$(uci -q get luci.main.mediaurlbase)" = /luci-static/argon ]; then
+ uci set luci.main.mediaurlbase=/luci-static/netrivo
+fi
+uci commit luci
+exit 0

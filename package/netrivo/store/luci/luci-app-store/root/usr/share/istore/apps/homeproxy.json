@@ -1,0 +1,28 @@
+{
+  "name": "homeproxy",
+  "title": "HomeProxy",
+  "title_en": "HomeProxy",
+  "entry": "/cgi-bin/luci/admin/services/homeproxy",
+  "author": "ImmortalWrt",
+  "website": "https://github.com/immortalwrt/homeproxy",
+  "version": "",
+  "description": "基于 sing-box 的代理平台。",
+  "description_en": "Proxy platform based on sing-box.",
+  "tags": [
+    "net",
+    "service"
+  ],
+  "depends": [
+    "luci-app-homeproxy",
+    "luci-i18n-homeproxy-zh-cn",
+    "sing-box"
+  ],
+  "uci": "homeproxy",
+  "release": 0,
+  "arch": [
+    "aarch64"
+  ],
+  "icon": "",
+  "time": 1798588800,
+  "core": "luci-app-homeproxy"
+}

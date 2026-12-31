@@ -1,0 +1,213 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+#ifndef _AIROHA_XPON_NETLINK_H_
+#define _AIROHA_XPON_NETLINK_H_
+
+#define AIROHA_XPON_GENL_NAME    "xpon"
+#define AIROHA_XPON_GENL_VERSION 1
+
+enum airoha_xpon_mode {
+	/*
+	 * The numbering is the netlink ABI the userspace tools speak, so the
+	 * two 1G-class modes this branch dropped keep their slot instead of
+	 * shifting the values of the modes that remain: slot 1 was GPON
+	 * 2.5G/1.25G and slot 4 was EPON 1G/1G (both archived on the
+	 * keep-gpon-epon branch).  Selecting a reserved slot fails with
+	 * -EINVAL because no mode table entry carries it.
+	 */
+	AIROHA_XPON_MODE_RESERVED_GPON = 1,
+	AIROHA_XPON_MODE_XGPON = 2,
+	AIROHA_XPON_MODE_XGSPON = 3,
+	AIROHA_XPON_MODE_RESERVED_EPON_1G = 4,
+	AIROHA_XPON_MODE_EPON_10G_1G = 5,
+	AIROHA_XPON_MODE_EPON_10G_10G = 6,
+};
+
+enum airoha_xpon_genl_command {
+	AIROHA_XPON_CMD_UNSPEC,
+	AIROHA_XPON_CMD_GET_LINE,
+	AIROHA_XPON_CMD_SET_LINE,
+	AIROHA_XPON_CMD_GET_STATUS,
+	AIROHA_XPON_CMD_GET_IGMP,
+	AIROHA_XPON_CMD_SET_IGMP,
+	AIROHA_XPON_CMD_GET_IGMP_FWD,
+	AIROHA_XPON_CMD_SET_IGMP_MVLAN,
+	AIROHA_XPON_CMD_GET_IGMP_MVLAN,
+	AIROHA_XPON_CMD_GET_IGMP_PPE,
+};
+
+enum airoha_xpon_genl_attribute {
+	AIROHA_XPON_ATTR_UNSPEC,
+	AIROHA_XPON_ATTR_IFINDEX,
+	AIROHA_XPON_ATTR_MODE,
+	AIROHA_XPON_ATTR_ACTIVE_MODE,
+	AIROHA_XPON_ATTR_LINE,
+	AIROHA_XPON_ATTR_FRONTEND,
+	AIROHA_XPON_ATTR_REGISTRATION,
+	AIROHA_XPON_ATTR_DATAPATH,
+	AIROHA_XPON_ATTR_COUNTERS,
+	AIROHA_XPON_ATTR_IGMP_CONFIG,
+	AIROHA_XPON_ATTR_IGMP_FWD,
+	AIROHA_XPON_ATTR_IGMP_MVLAN,
+	AIROHA_XPON_ATTR_IGMP_PPE,
+	__AIROHA_XPON_ATTR_MAX,
+};
+
+#define AIROHA_XPON_ATTR_MAX (__AIROHA_XPON_ATTR_MAX - 1)
+
+/* Attribute numbers and types are part of the userspace ABI. */
+enum airoha_xpon_line_attr {
+	XPON_LINE_UNSPEC,
+	XPON_LINE_CONFIGURED_MODE,
+	XPON_LINE_ACTIVE_MODE,
+	XPON_LINE_MODE_PENDING,
+	XPON_LINE_LIFECYCLE,
+	XPON_LINE_LAST_START_ERROR,
+	XPON_LINE_OPTICAL_SIGNAL,
+	XPON_LINE_RX_ACTIVE,
+	XPON_LINE_PHY_READY,
+	XPON_LINE_XGTC_SYNC,
+	XPON_LINE_PCS_SYNC,
+	XPON_LINE_PCS_PROFILE_VALID,
+	XPON_LINE_PCS_PROFILE,
+};
+
+enum airoha_xpon_frontend_attr {
+	XPON_FRONTEND_UNSPEC,
+	XPON_FRONTEND_ERROR,
+	XPON_FRONTEND_CALIBRATION,
+	XPON_FRONTEND_TX_GATE_ENABLED,
+	XPON_FRONTEND_TEMPERATURE_8472,
+	XPON_FRONTEND_VOLTAGE_8472,
+	XPON_FRONTEND_TX_BIAS_8472,
+	XPON_FRONTEND_TX_POWER_8472,
+	XPON_FRONTEND_RX_POWER_8472,
+};
+
+enum airoha_xpon_registration_attr {
+	XPON_REGISTRATION_UNSPEC,
+	XPON_REGISTRATION_ONU_STATE,
+	XPON_REGISTRATION_ONU_ID_VALID,
+	XPON_REGISTRATION_ONU_ID,
+	XPON_REGISTRATION_MPCP_STATE,
+	XPON_REGISTRATION_LLID_VALID,
+	XPON_REGISTRATION_LLID,
+	XPON_REGISTRATION_UPSTREAM_TX_ARMED,
+	XPON_REGISTRATION_SERIAL_CONFIGURED,
+	XPON_REGISTRATION_REGISTRATION_ID_CONFIGURED,
+	/*
+	 * CONFIGURED reports the identity latched by the current line epoch, which
+	 * is what PLOAM transmits.  PENDING reports what the next line start will
+	 * arm, and CHANGED says the two differ, so userspace can tell "armed" from
+	 * "set but waiting for a line restart" instead of treating CONFIGURED=0 as
+	 * "nothing was ever configured".
+	 */
+	XPON_REGISTRATION_SERIAL_PENDING,
+	XPON_REGISTRATION_REGISTRATION_ID_PENDING,
+	XPON_REGISTRATION_SERIAL_CHANGED,
+	XPON_REGISTRATION_REGISTRATION_ID_CHANGED,
+};
+
+enum airoha_xpon_datapath_attr {
+	XPON_DATAPATH_UNSPEC,
+	XPON_DATAPATH_DATA_PATH_CONFIGURED,
+	XPON_DATAPATH_SERVICE_READY,
+};
+
+enum airoha_xpon_counters_attr {
+	XPON_COUNTERS_UNSPEC,
+	XPON_COUNTERS_RX_START_COUNT,
+	XPON_COUNTERS_XGTC_RX,
+	XPON_COUNTERS_UPSTREAM_BURSTS_TX,
+	XPON_COUNTERS_PLOAMD_RX,
+	XPON_COUNTERS_PLOAMU_TX,
+	XPON_COUNTERS_XGEM_RX,
+	XPON_COUNTERS_XGEM_TX,
+	XPON_COUNTERS_DISCOVERY_GATES,
+	XPON_COUNTERS_REGISTER_REQUESTS,
+	XPON_COUNTERS_REGISTER_MESSAGES,
+	XPON_COUNTERS_REGISTER_ACKS,
+	XPON_COUNTERS_REGISTER_NACKS,
+	XPON_COUNTERS_MPCP_TIMEOUTS,
+	XPON_COUNTERS_MAC_ERRORS,
+	XPON_COUNTERS_SYNC_LOSSES,
+	XPON_COUNTERS_RECOVERIES,
+	XPON_COUNTERS_FULL_REINITIALIZATIONS,
+};
+
+/* IGMP snooping configuration attributes (nested under
+ * AIROHA_XPON_ATTR_IGMP_CONFIG).
+ */
+enum airoha_xpon_igmp_cfg_attr {
+	XPON_IGMP_CFG_UNSPEC,
+	XPON_IGMP_CFG_ENABLED,
+	XPON_IGMP_CFG_SNOOPING,
+	XPON_IGMP_CFG_MLD,
+	XPON_IGMP_CFG_FAST_LEAVE,
+	XPON_IGMP_CFG_MVLAN,
+	XPON_IGMP_CFG_FWD_COUNT,
+	XPON_IGMP_CFG_MVLAN_STRICT,
+	__XPON_IGMP_CFG_MAX,
+};
+#define XPON_IGMP_CFG_MAX (__XPON_IGMP_CFG_MAX - 1)
+
+/* Forwarding-table dump attributes (nested under AIROHA_XPON_ATTR_IGMP_FWD).
+ *
+ * PROTO / GRP / PPE_* are also reused as the nested contents of
+ * AIROHA_XPON_ATTR_IGMP_PPE: the caller sends { PROTO, GRP } to look up the
+ * hardware flow for a group, and the kernel answers with { PPE_STATE,
+ * PPE_PORTMASK, PPE_INDEX }.
+ */
+enum airoha_xpon_igmp_fwd_attr {
+	XPON_IGMP_FWD_UNSPEC,
+	XPON_IGMP_FWD_ENTRIES,
+	XPON_IGMP_FWD_ENTRY,
+	XPON_IGMP_FWD_PROTO,
+	XPON_IGMP_FWD_PORT,
+	XPON_IGMP_FWD_VID,
+	XPON_IGMP_FWD_VER,
+	XPON_IGMP_FWD_GRP,
+	XPON_IGMP_FWD_PPE_INDEX,	/* s32: FOE index, -1 when absent */
+	XPON_IGMP_FWD_PPE_PORTMASK,	/* u32: PPE port bitmap */
+	XPON_IGMP_FWD_PPE_STATE,	/* u8: XPON_IGMP_PPE_* */
+	__XPON_IGMP_FWD_MAX,
+};
+#define XPON_IGMP_FWD_MAX (__XPON_IGMP_FWD_MAX - 1)
+
+/* PPE flow lookup outcomes.  PROBED means the entry exists in the PPE but
+ * currently aggregates no ports, which is the visible signature of a flow
+ * that hardware-offloaded but that no station subscribed to.
+ */
+#define XPON_IGMP_PPE_ABSENT	0
+#define XPON_IGMP_PPE_PRESENT	1
+#define XPON_IGMP_PPE_PROBED	2
+
+/* MVLAN entry management attributes (nested under
+ * AIROHA_XPON_ATTR_IGMP_MVLAN).  SET takes OP + VID; COMMIT takes
+ * COMMIT_ENABLE + a VIDS array and applies the whole whitelist atomically.
+ * GET dumps an ENTRY per configured MVLAN plus the aggregate state.
+ */
+enum airoha_xpon_igmp_mvlan_attr {
+	XPON_IGMP_MVLAN_UNSPEC,
+	XPON_IGMP_MVLAN_OP,		/* u8: AIROHA_XPON_IGMP_MVLAN_OP_* */
+	XPON_IGMP_MVLAN_VID,		/* u16: service VLAN ID */
+	XPON_IGMP_MVLAN_ENTRY,		/* nested (GET reply only) */
+	XPON_IGMP_MVLAN_PORT_MASK,	/* u8: bound UNI port bitmap */
+	XPON_IGMP_MVLAN_ENABLED,	/* u8: mvlan enabled (GET / COMMIT) */
+	XPON_IGMP_MVLAN_STRICT,		/* u8: fail-open vs deny-all */
+	XPON_IGMP_MVLAN_ALLOW_UNTAGGED,	/* u8: accept vid 0 */
+	XPON_IGMP_MVLAN_COUNT,		/* u32: entries currently valid */
+	XPON_IGMP_MVLAN_VIDS,		/* u16[]: COMMIT payload */
+	XPON_IGMP_MVLAN_VIDS_LEN,	/* u16: COMMIT entry count */
+	XPON_IGMP_MVLAN_ALLOW_CNT,	/* u64: RX allow counter */
+	XPON_IGMP_MVLAN_DENY_CNT,	/* u64: RX deny counter */
+	XPON_IGMP_MVLAN_LL_EXEMPT_CNT,	/* u64: link-local exemptions */
+	XPON_IGMP_MVLAN_COMMIT_CNT,	/* u64: successful commits */
+	__XPON_IGMP_MVLAN_MAX,
+};
+#define XPON_IGMP_MVLAN_MAX (__XPON_IGMP_MVLAN_MAX - 1)
+
+#define AIROHA_XPON_IGMP_MVLAN_OP_ADD	1
+#define AIROHA_XPON_IGMP_MVLAN_OP_DEL	2
+#define AIROHA_XPON_IGMP_MVLAN_OP_COMMIT 3
+
+#endif /* _AIROHA_XPON_NETLINK_H_ */

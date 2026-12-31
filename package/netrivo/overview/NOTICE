@@ -1,0 +1,18 @@
+luci-app-overview
+=================
+
+This package is a modified version of an open source package
+published by naoki66 as part of the XG2010G firmware release "20261224" of
+https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed
+
+It was recovered from the installed files of that firmware image. Licenses
+are those declared in the image's package database:
+
+  luci-app-overview     from luci-app-naoki66-overview 2.0.0-r22 Apache-2.0
+
+Notices inside the individual files remain in effect.
+
+Changes made by netrivo (2026-12-30)
+------------------------------------
+- Renamed packages, files, ubus objects, UCI configs and paths from naoki66 to netrivo.
+- Rewrote the package Makefiles and rebuilt the zh_Hans .po files from the compiled catalogs.

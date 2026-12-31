@@ -1,0 +1,11 @@
+**/target/
+/luci-app-onu/src/identity-image
+
+# WorkBuddy workspace data (memory, notes) - not part of the tree
+/.workbuddy/
+# Local analysis reports kept out of the tree
+/docs
+# Local build artifacts
+/.build/
+# Browser automation snapshots/logs (playwright-cli)
+/.playwright-cli/

@@ -1,0 +1,9 @@
+# main has no upstream history. These are the commits its source is based on.
+# Update them when upstream changes are merged; the build reads "immortalwrt".
+immortalwrt dbd8559efc9951be5909cd90f0e230c22ccb389c https://github.com/immortalwrt/immortalwrt
+brightspeed de5254b81581ac9baaf3e6a8bd91d7e2ade0a211 https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed
+
+# Sources imported into package/netrivo/ and changed there:
+# pon               7a053884be  naoki66/openwrt-pon-drivers
+# onu               a6ff09d852  naoki66/OpenWrt_ONU_CONFIG
+# store             326d21c5a9  linkease/istore

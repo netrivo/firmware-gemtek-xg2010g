@@ -1,0 +1,107 @@
+#!/bin/sh
+#
+# Latency probe for the OTA download-line table.
+#
+# Usage: netrivo-ota-mirror <dir> <insecure> <id> <family> <timeout> <url> [...]
+#
+# <family> pins the probe to one address family: 4 -> IPv4, 6 -> IPv6, any
+# other value lets uclient-fetch decide. The self-hosted mirror lines are
+# listed once per family, so the table can show that a host is reachable on
+# IPv4 while the IPv6 route is broken (the exact failure that used to hide
+# behind one combined line).
+#
+# <timeout> is the per-line uclient-fetch timeout in seconds. A CDN/tunnel
+# line behind Cloudflare regularly needs 4-8 s for the first byte on a cold
+# cache, so those lines get a larger budget than the public proxies; with one
+# shared 6 s limit they dropped out of the table at random.
+#
+# Every line is probed in the background with uclient-fetch in spider mode, so
+# only headers are exchanged instead of the (large) firmware payload. Results
+# are printed as "<id>|<exit status>|<milliseconds>", where milliseconds is -1
+# when the probe failed or timed out.
+#
+# <insecure> = 1 disables certificate verification, mirroring the
+# no_check_certificate option of /etc/config/netrivo-ota.
+
+dir="$1"
+ins="$2"
+shift 2
+
+[ -n "$dir" ] || exit 1
+
+uptime_seconds() {
+	awk '{ print $1 }' /proc/uptime 2>/dev/null
+}
+
+elapsed_ms() {
+	awk -v start="$1" -v end="$2" \
+		'BEGIN { printf "%.0f\n", (end - start) * 1000 }' 2>/dev/null
+}
+
+tls=""
+[ "$ins" = "1" ] && tls="--no-check-certificate"
+
+rm -rf "$dir"
+mkdir -p "$dir" || exit 1
+
+i=0
+
+while [ $# -ge 4 ]; do
+	id="$1"
+	fam="$2"
+	tmo="$3"
+	url="$4"
+	shift 4
+
+	# "1" is the pre-family spelling of "IPv4 only"; keep it working.
+	case "$fam" in
+	4|1) vfam="-4";;
+	6) vfam="-6";;
+	*) vfam="";;
+	esac
+
+	case "$tmo" in
+	''|*[!0-9]*) tmo=6;;
+	esac
+
+	(
+		secs=""
+		st=1
+
+		if [ -x /usr/bin/time ]; then
+			/usr/bin/time -f '%e' -o "$dir/$i.t" \
+				/bin/uclient-fetch -q -s -T "$tmo" $vfam $tls "$url" >/dev/null 2>&1
+			st=$?
+			secs=$(tail -n 1 "$dir/$i.t" 2>/dev/null)
+		else
+			start=$(uptime_seconds) || start=0
+			/bin/uclient-fetch -q -s -T "$tmo" $vfam $tls "$url" >/dev/null 2>&1
+			st=$?
+			end=$(uptime_seconds) || end="$start"
+			ms=$(elapsed_ms "$start" "$end") || ms=0
+			[ "$st" -eq 0 ] || ms=-1
+			echo "$id|$st|$ms" > "$dir/$i.r"
+			exit 0
+		fi
+
+		ms=-1
+
+		if [ "$st" -eq 0 ] && [ -n "$secs" ]; then
+			ms=$(awk -v seconds="$secs" \
+				'BEGIN {
+					if (seconds !~ /^[0-9]+([.][0-9]+)?$/)
+						exit 1
+					printf "%.0f\n", seconds * 1000
+				}' 2>/dev/null) || ms=-1
+		fi
+
+		echo "$id|$st|$ms" > "$dir/$i.r"
+	) &
+
+	i=$(( i + 1 ))
+done
+
+wait
+
+cat "$dir"/*.r 2>/dev/null
+exit 0

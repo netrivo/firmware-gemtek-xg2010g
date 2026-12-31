@@ -1,0 +1,220 @@
+#!/bin/sh /etc/rc.common
+# SPDX-License-Identifier: GPL-2.0-only
+
+START=18
+USE_PROCD=1
+
+. /usr/share/libubox/jshn.sh
+. /lib/functions/pon-identity.sh
+
+OMCI_FIELD=''
+OMCI_FIELD_LINE=''
+OMCI_FIELD_NAME=''
+
+# The serial number identifies the unit to the OLT, so the board identity it is
+# burned from is the authority. The UCI value stays as a per-line override for
+# the cases where the registration must differ from the burned one, and that
+# override wins whenever it is set.
+board_identity_target() {
+	local keys key
+
+	json_load "$(cat /etc/board.json 2>/dev/null)" || return 0
+
+	# pon_data declares a single partition, so the identity layout has exactly
+	# one target to read the burned serial from. Both are asked, because a board
+	# may expose one and not the other. pon_data is looked up from the top level,
+	# so the identity cursor must be unwound first.
+	if json_select identity >/dev/null 2>&1; then
+		if json_select targets >/dev/null 2>&1; then
+			json_get_keys keys
+			for key in $keys; do
+				echo "$key"
+				return 0
+			done
+			json_select ..
+		fi
+		json_select ..
+	fi
+
+	if json_select pon_data >/dev/null 2>&1; then
+		json_get_keys keys
+		for key in $keys; do
+			echo "$key"
+			return 0
+		done
+	fi
+
+	return 0
+}
+
+board_serial() {
+	local target
+
+	target="$(board_identity_target)"
+	[ -n "$target" ] || return 0
+
+	# A board without a burned PON serial, or without the reader at all, yields
+	# nothing and the caller falls back as before.
+	/usr/libexec/pon-board-identity read "$target" pon_sn 2>/dev/null || return 0
+}
+
+# One reader for the options that live on the OMCI section linked to a line.
+# The options are addressed by name so auth_mode, loid and registration_id all
+# follow the same path.
+find_omci_field() {
+	local line value
+
+	config_get line "$1" line
+	[ "$line" = "$OMCI_FIELD_LINE" ] || return 0
+	config_get value "$1" "$OMCI_FIELD_NAME"
+	[ -n "$value" ] || return 0
+
+	OMCI_FIELD="$value"
+}
+
+omci_field_for_line() {
+	local section="$1" field="$2"
+
+	OMCI_FIELD=''
+	OMCI_FIELD_LINE="$section"
+	OMCI_FIELD_NAME="$field"
+	config_foreach find_omci_field omci
+
+	echo "$OMCI_FIELD"
+}
+
+registration_id_for_line() {
+	omci_field_for_line "$1" registration_id
+}
+
+auth_mode_for_line() {
+	omci_field_for_line "$1" auth_mode
+}
+
+loid_for_line() {
+	omci_field_for_line "$1" loid
+}
+
+apply_line() {
+	local section="$1"
+	local device mode serial registration auth_mode loid effective_auth
+	local loid_configured=0 registration_configured=0 registration_length=0
+	local registration_invalid=0 registration_text=''
+
+	config_get device "$section" device
+	config_get mode "$section" mode
+	config_get serial "$section" serial_number
+	auth_mode="$(auth_mode_for_line "$section")"
+	loid="$(loid_for_line "$section")"
+	registration="$(registration_id_for_line "$section")"
+
+	[ -n "$device" ] || {
+		echo "xpon section '$section' has no device" >&2
+		return 1
+	}
+
+	# An unset override is not a missing serial: the value burned into the board
+	# identity is the one this unit is registered under.
+	[ -n "$serial" ] || serial="$(board_serial)"
+	[ -n "$serial" ] || serial=default
+
+	# The daemon treats an empty auth_mode as LOID when a LOID is present and
+	# as password otherwise, so the kernel credential follows the same rule.
+	effective_auth="$auth_mode"
+	if [ -z "$effective_auth" ]; then
+		if [ -n "$loid" ]; then
+			effective_auth=loid
+		else
+			effective_auth=password
+		fi
+	fi
+
+	case "$effective_auth" in
+	loid)
+		# LOID authentication does not use the PLOAM Registration-ID. Clear
+		# the kernel copy so a value left from password mode does not keep
+		# being transmitted after the switch.
+		registration=none
+		if [ -z "$loid" ]; then
+			logger -t pon "line '$section': LOID authentication selected but LOID is empty"
+		elif [ ${#loid} -gt 24 ]; then
+			logger -t pon "line '$section': LOID is ${#loid} bytes, maximum is 24"
+		else
+			loid_configured=1
+		fi
+		;;
+	password)
+		case "$registration" in
+		''|default)
+			registration=default
+			;;
+		none)
+			# Explicitly clear the driver credential, even if it has a default.
+			;;
+		hex:*)
+			registration_text="${registration#hex:}"
+			[ ${#registration} -eq 76 ] || registration_invalid=1
+			case "$registration_text" in
+			*[!0-9a-fA-F]*) registration_invalid=1 ;;
+			esac
+			;;
+		text:*)
+			registration_text="${registration#text:}"
+			if [ ${#registration_text} -lt 1 ] || [ ${#registration_text} -gt 36 ]; then
+				registration_invalid=1
+			fi
+			;;
+		*)
+			if [ ${#registration} -eq 72 ]; then
+				case "$registration" in
+				*[!0-9a-fA-F]*) registration_invalid=1 ;;
+				esac
+			elif [ ${#registration} -gt 36 ]; then
+				registration_invalid=1
+			fi
+			;;
+		esac
+
+		if [ "$registration_invalid" = 1 ]; then
+			logger -t pon "line '$section': invalid Registration-ID, using all-zero"
+			registration=none
+		elif [ "$registration" != none ] && [ "$registration" != default ]; then
+			registration_configured=1
+			registration_length=${#registration}
+		fi
+		;;
+	*)
+		logger -t pon "line '$section': unknown auth_mode '$effective_auth', treating as LOID"
+		registration=none
+		;;
+	esac
+
+	# Report what will be armed without writing either credential to the log.
+	logger -t pon "line '$section': auth_mode=$effective_auth loid_configured=$loid_configured loid_length=${#loid} registration_id_configured=$registration_configured registration_id_length=$registration_length"
+
+	if [ -n "$mode" ]; then
+		/usr/sbin/ponctl --device "$device" mode set "$mode" || return 1
+	fi
+	/usr/sbin/ponctl --device "$device" identity set \
+		--serial "$serial" \
+		--registration-id "$registration" >/dev/null
+}
+
+apply_all_lines() {
+	config_load pon
+	config_foreach apply_line xpon
+}
+
+start_service() {
+	pon_migrate_identity || return 1
+	apply_all_lines
+}
+
+reload_service() {
+	pon_migrate_identity || return 1
+	apply_all_lines
+}
+
+service_triggers() {
+	procd_add_reload_trigger pon
+}

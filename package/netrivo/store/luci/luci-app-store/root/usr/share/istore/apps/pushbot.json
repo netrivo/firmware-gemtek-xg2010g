@@ -1,0 +1,27 @@
+{
+  "name": "pushbot",
+  "title": "全能推送 PushBot",
+  "title_en": "PushBot",
+  "entry": "/cgi-bin/luci/admin/services/pushbot",
+  "author": "tty228/zzsj0928",
+  "website": "https://github.com/zzsj0928/luci-app-pushbot",
+  "version": "6.01",
+  "description": "把路由器状态和设备上下线推送到微信、Telegram、钉钉、飞书。",
+  "description_en": "Push router and client status to WeChat, Telegram, DingTalk or Feishu.",
+  "tags": [
+    "service",
+    "monitor"
+  ],
+  "depends": [
+    "luci-app-pushbot",
+    "luci-i18n-pushbot-zh-cn"
+  ],
+  "uci": "pushbot",
+  "release": 0,
+  "arch": [
+    "aarch64"
+  ],
+  "icon": "",
+  "time": 1798588800,
+  "core": "luci-app-pushbot"
+}

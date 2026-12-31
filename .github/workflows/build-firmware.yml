@@ -1,0 +1,351 @@
+name: Build Firmware
+
+on:
+  workflow_dispatch:
+    inputs:
+      config_seed:
+        description: 'Build config'
+        required: true
+        default: 'xg2010g.config'
+        type: choice
+        options:
+          - xg2010g.config
+      release_type:
+        description: 'Release Type'
+        required: true
+        default: 'none'
+        type: choice
+        options:
+          - none
+          - release
+          - prerelease
+      release_notes:
+        description: 'Release Notes'
+        required: false
+      publish_apps:
+        description: 'Publish the app store packages'
+        required: true
+        default: false
+        type: boolean
+      use_cache:
+        description: 'Reuse the compiled tools and toolchain'
+        required: true
+        default: true
+        type: boolean
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  build:
+    # Pin the runner image: ubuntu-latest migrates to Ubuntu 26 from 2026-10-19
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: Generate build version
+        id: version
+        run: |
+          build_date=$(TZ=Asia/Shanghai date +'%Y%m%d')
+          repo_commit_full=$(git rev-parse HEAD)
+          repo_commit=$(git rev-parse --short=8 HEAD)
+          upstream_commit=$(awk '$1 == "immortalwrt" { print substr($2, 1, 8) }' UPSTREAM)
+          [[ "$upstream_commit" =~ ^[0-9a-f]{8}$ ]]
+          build_id="${build_date}-${repo_commit}-${upstream_commit}"
+          # 文件名只保留 “日期-本机commit”，完整 build_id 落到 VERSION_CODE
+          version_number="${build_date}-${repo_commit}"
+          version_code="${build_id}"
+
+          echo "date=$build_date" >> $GITHUB_OUTPUT
+          echo "build_id=$build_id" >> $GITHUB_OUTPUT
+          echo "repo_commit=$repo_commit" >> $GITHUB_OUTPUT
+          echo "repo_commit_full=$repo_commit_full" >> $GITHUB_OUTPUT
+          echo "upstream_commit=$upstream_commit" >> $GITHUB_OUTPUT
+          echo "version_number=$version_number" >> $GITHUB_OUTPUT
+          echo "version_code=$version_code" >> $GITHUB_OUTPUT
+          case '${{ inputs.config_seed }}' in
+            xg2010g.config) device_model=XG2010G ;;
+            *) echo "Unsupported config seed: ${{ inputs.config_seed }}" >&2; exit 1 ;;
+          esac
+          echo "device_model=$device_model" >> $GITHUB_OUTPUT
+          echo "device_product=${device_model%-AP}" >> $GITHUB_OUTPUT
+          echo "Build version: ImmortalWrt-for-Gemtek-brightspeed $device_model $version_number"
+
+      - name: Setup build environment
+        run: |
+          sudo apt update
+          sudo apt install -y build-essential clang llvm libclang-dev libbpf-dev cmake pkg-config curl xz-utils zstd gcc g++ binutils bzip2 gawk gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync unzip wget xsltproc zlib1g-dev file which perl sed make
+
+      - name: Install feeds
+        run: |
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          bash scripts/fix-stale-golang-host.sh
+
+      - name: Select feed providers
+        run: FEED_PATCHES_STRICT=1 bash scripts/select-feed-providers.sh
+
+      - name: Apply feed patches
+        run: FEED_PATCHES_STRICT=1 bash scripts/apply-feed-patches.sh
+
+      - name: Fetch prebuilt LLVM
+        run: bash scripts/fetch-prebuilt-llvm.sh
+
+      - name: Configure
+        run: |
+          bash scripts/prepare-firmware-config.sh 'configs/${{ inputs.config_seed }}' .config
+          # 先让 defconfig 补齐/校正配置，再写入版本字段，避免被默认值覆盖
+          make defconfig
+          BUILD_DATE='${{ steps.version.outputs.date }}' \
+          BUILD_ID='${{ steps.version.outputs.build_id }}' \
+          REPO_COMMIT='${{ steps.version.outputs.repo_commit }}' \
+          UPSTREAM_COMMIT='${{ steps.version.outputs.upstream_commit }}' \
+          VERSION_CODE='${{ steps.version.outputs.version_code }}' \
+          bash scripts/set-build-version.sh .config
+          bash scripts/check-selected-packages.sh 'configs/${{ inputs.config_seed }}' .config
+          bash scripts/check-distfeeds.sh
+          bash scripts/check-gemtek-profile-isolation.sh --config .config
+          bash scripts/check-ap-profile.sh --config .config
+          grep -q '^CONFIG_VERSION_DIST="ImmortalWrt netrivo ' .config
+          grep -q "^CONFIG_VERSION_PRODUCT=\"${{ steps.version.outputs.device_product }}\"" .config
+          grep -q '^CONFIG_VERSION_NUMBER="' .config
+          grep -E 'CONFIG_(IMAGEOPT|EXTRA_IMAGE_NAME|VERSIONOPT|VERSION_DIST|VERSION_PRODUCT|VERSION_NUMBER|VERSION_CODE|VERSION_FILENAMES|VERSION_CODE_FILENAMES)[= ]' .config
+
+      # honk-core is a pinned prebuilt archive downloaded and hash-verified by
+      # honk/Makefile, so no Zig/Rust host toolchain is installed here. The
+      # script only fails when the feed is missing or still the old source-build
+      # layout; it exits 0 when honk is not selected.
+      - name: Verify honk feed
+        shell: bash
+        run: bash scripts/prepare-honk-core.sh .config
+
+      - name: Verify libffi build dependency
+        run: |
+          test -f package/libs/libffi/Makefile
+          awk '
+            /^Source-Makefile:/ { in_libffi = ($2 == "package/libs/libffi/Makefile") }
+            in_libffi && /^Package: libffi$/ { have_package = 1 }
+            in_libffi && /^Build-Types:/ {
+              for (i = 2; i <= NF; i++) if ($i == "host") have_host = 1
+            }
+            END {
+              if (!have_package || !have_host) {
+                print "libffi package with host build support is missing from package metadata" > "/dev/stderr"
+                exit 1
+              }
+            }
+          ' tmp/.packageinfo
+
+      - name: Compute toolchain cache key
+        id: toolchain
+        run: |
+          key="toolchain-$(bash scripts/toolchain-cache.sh key)"
+          echo "key=$key" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Restore tools and toolchain
+        id: toolchain-cache
+        if: inputs.use_cache
+        uses: actions/cache/restore@v5
+        with:
+          path: |
+            staging_dir/host
+            staging_dir/toolchain-*
+          key: ${{ steps.toolchain.outputs.key }}
+
+      # Before the download step: archives made from git are packed with the tar
+      # built here. The system tar gives other checksums.
+      - name: Compile tools and toolchain
+        if: steps.toolchain-cache.outputs.cache-hit != 'true'
+        shell: bash
+        timeout-minutes: 120
+        run: |
+          bash scripts/run-with-progress.sh toolchain.log make -j$(nproc) toolchain/compile BUILD_LOG=1
+
+      - name: Mark tools and toolchain as up to date
+        run: bash scripts/toolchain-cache.sh mark
+
+      # Saved right away, so that a package that fails later does not lose it.
+      - name: Save tools and toolchain
+        if: inputs.use_cache && steps.toolchain-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            staging_dir/host
+            staging_dir/toolchain-*
+          key: ${{ steps.toolchain.outputs.key }}
+
+      - name: Download sources
+        shell: bash
+        timeout-minutes: 60
+        run: |
+          bash scripts/run-with-progress.sh download.log make download -j$(nproc) BUILD_LOG=1
+
+      - name: Build Firmware
+        shell: bash
+        timeout-minutes: 240
+        run: |
+          bash scripts/run-with-progress.sh build.log make -k -j$(nproc) world BUILD_LOG=1
+
+      - name: Verbose retry on build failure
+        if: failure()
+        shell: bash
+        run: |
+          bash scripts/summarize-build-errors.sh build.log || true
+          failed_pkg=$(grep 'ERROR:.*failed to build' build.log | head -1 | sed 's/.*ERROR: \(.*\) failed to build.*/\1/' || true)
+          if [ -n "$failed_pkg" ]; then
+            echo "=== Rebuilding $failed_pkg with V=s ==="
+            retry_status=0
+            # The image is made by the install step of target/linux.
+            step=compile
+            [ "$failed_pkg" != target/linux ] || step=install
+            make "${failed_pkg}/${step}" BUILD_LOG=1 V=s -j1 2>&1 | tee build-verbose.log || retry_status=$?
+            echo "=== First errors in build-verbose.log ==="
+            grep -nE "error:|Error [0-9]|FAILED|Patch failed|No rule to make target" build-verbose.log | head -40 || true
+            echo "=== tail of build-verbose.log ==="
+            tail -80 build-verbose.log || true
+            exit "$retry_status"
+          else
+            echo "No failing package found in build.log" >&2
+            tail -150 build.log || true
+          fi
+
+      - name: Verify device isolation
+        shell: bash
+        run: |
+          bash scripts/check-firmware-artifacts.sh \
+            --config .config \
+            --directory bin/targets/airoha/an7581
+          kernel_config=$(find build_dir/target-aarch64_cortex-a53_musl/linux-airoha_an7581 -maxdepth 2 -path '*/linux-[0-9]*/.config' -print -quit)
+          manifest=$(find bin/targets/airoha/an7581 -maxdepth 1 -type f -name '*manifest' -print -quit)
+          test -n "$kernel_config"
+          test -n "$manifest"
+          bash scripts/check-ap-profile.sh --config .config --manifest "$manifest"
+          bash scripts/check-gemtek-profile-isolation.sh \
+            --config .config \
+            --kernel-config "$kernel_config" \
+            --manifest "$manifest"
+
+      - name: Check build status
+        if: always()
+        run: |
+          if [ -f build.log ]; then
+            bash scripts/summarize-build-errors.sh build.log || true
+            tail -100 build.log
+          fi
+          echo "=== List all files in bin/targets/airoha/an7581/ ==="
+          ls -la bin/targets/airoha/an7581/ 2>/dev/null || echo "No files found in an7581 directory"
+          echo "=== List all files in bin/targets/airoha/ ==="
+          ls -la bin/targets/airoha/ 2>/dev/null || echo "No files found in airoha directory"
+          echo "=== List all files in bin/targets/ ==="
+          ls -la bin/targets/ 2>/dev/null || echo "No files found in targets directory"
+          echo "=== List all files in bin/ ==="
+          ls -la bin/ 2>/dev/null || echo "No files found in bin directory"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: gemtek-${{ inputs.config_seed }}-firmware
+          path: |
+            download.log
+            toolchain.log
+            build.log
+            build-verbose.log
+            logs/
+            bin/targets/airoha/an7581/*.itb
+            bin/targets/airoha/an7581/*manifest
+            bin/targets/airoha/an7581/config.buildinfo
+            bin/targets/airoha/an7581/feeds.buildinfo
+            bin/targets/airoha/an7581/version.buildinfo
+            bin/targets/airoha/an7581/sha256sums
+          retention-days: 30
+        if: always()
+
+      # The store in the firmware reads this fixed release, see is-opkg. It is a
+      # prerelease so that it never becomes the "latest" firmware release.
+      - name: Publish app store packages
+        if: inputs.publish_apps
+        shell: bash
+        env:
+          APPS_SIGNING_KEY: ${{ secrets.APPS_SIGNING_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          TAG: apps-aarch64_cortex-a53
+        run: |
+          [[ -n "$APPS_SIGNING_KEY" ]] || { echo "Secret APPS_SIGNING_KEY is not set" >&2; exit 1; }
+          key="$RUNNER_TEMP/apps.pem"
+          trap 'rm -f "$key"' EXIT
+          (umask 077; printf '%s\n' "$APPS_SIGNING_KEY" > "$key")
+          pub=package/netrivo/store/luci/luci-app-store/src/root-apk/etc/apk/keys/netrivo-apps.pem
+          openssl pkey -in "$key" -pubout | cmp - "$pub" || {
+            echo "APPS_SIGNING_KEY does not match $pub" >&2; exit 1; }
+          manifest=$(find bin/targets/airoha/an7581 -maxdepth 1 -type f -name '*manifest' -print -quit)
+          python3 scripts/export-store-apps.py --manifest "$manifest" --key "$key" --output store-apps
+          gh release view "$TAG" >/dev/null 2>&1 ||
+            gh release create "$TAG" --prerelease --target "$GITHUB_SHA" \
+              --title "App store packages" --notes "Used by the app store in the firmware. Do not delete."
+          # Index last: until then devices keep using the previous one.
+          gh release upload "$TAG" store-apps/app*.apk $(ls store-apps/*.apk | grep -v '/app') --clobber
+          gh release upload "$TAG" store-apps/packages.adb store-apps/apps.json --clobber
+
+      - name: Validate release images
+        if: github.event.inputs.release_type != 'none'
+        shell: bash
+        run: |
+          cd bin/targets/airoha/an7581
+          shopt -s nullglob
+          images=(*.itb)
+          manifests=(*manifest)
+          (( ${#images[@]} && ${#manifests[@]} )) || {
+            echo "Missing firmware images or package manifests" >&2
+            exit 1
+          }
+          for image in "${images[@]}"; do
+            if [[ "$image" == *-squashfs-sysupgrade.itb ]]; then
+              manifest="${image%-squashfs-sysupgrade.itb}.manifest"
+              [[ -s "$manifest" ]] || {
+                echo "Missing manifest for $image: $manifest" >&2
+                exit 1
+              }
+            fi
+          done
+
+      - name: Build release body
+        if: github.event.inputs.release_type != 'none'
+        id: release_body
+        env:
+          RELEASE_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          {
+            printf '%s\n' "$RELEASE_NOTES"
+          } > /tmp/release_body.md
+          {
+            echo "body<<EOF"
+            cat /tmp/release_body.md
+            echo "EOF"
+          } >> $GITHUB_OUTPUT
+
+      - name: Verify release tag
+        if: github.event.inputs.release_type != 'none'
+        env:
+          RELEASE_TAG: ${{ format('{0}-{1}', steps.version.outputs.date, steps.version.outputs.repo_commit) }}
+          BUILD_COMMIT: ${{ steps.version.outputs.repo_commit_full }}
+        run: bash scripts/check-release-tag.sh "$RELEASE_TAG" "$BUILD_COMMIT"
+
+      - name: Create Release
+        if: github.event.inputs.release_type != 'none'
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ format('{0}-{1}', steps.version.outputs.date, steps.version.outputs.repo_commit) }}
+          target_commitish: ${{ steps.version.outputs.repo_commit_full }}
+          name: ${{ format('{0} - Gemtek {1} Build ({2})', steps.version.outputs.date, steps.version.outputs.device_model, steps.version.outputs.repo_commit) }}
+          body: ${{ steps.release_body.outputs.body }}
+          draft: false
+          prerelease: ${{ github.event.inputs.release_type == 'prerelease' }}
+          files: |
+            bin/targets/airoha/an7581/*.itb
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,19 @@
+diff --git a/applications/luci-app-pbr/htdocs/luci-static/resources/pbr/status.js b/applications/luci-app-pbr/htdocs/luci-static/resources/pbr/status.js
+index 4473445..f4e5b10 100644
+--- a/applications/luci-app-pbr/htdocs/luci-static/resources/pbr/status.js
++++ b/applications/luci-app-pbr/htdocs/luci-static/resources/pbr/status.js
+@@ -277,14 +277,6 @@ var status = baseclass.extend({
+ 							pkg.URL +
+ 							'#AWordAboutDefaultRouting" target="_blank">',
+ 						"</a>",
+-					) +
+-					"<br />" +
+-					"<br />" +
+-					_(
+-						"Please %sdonate%s to support development of this project.",
+-					).format(
+-						"<a href='" + pkg.DonateURL + "' target='_blank'>",
+-						"</a>",
+ 					));
+ 				var gatewaysText = E("output", { id: pkg.Name + "-gateways" }, pkg.buildGatewayElements(reply.gateways));
+ 				var gatewaysField = E("div", { class: "cbi-value-field" }, [

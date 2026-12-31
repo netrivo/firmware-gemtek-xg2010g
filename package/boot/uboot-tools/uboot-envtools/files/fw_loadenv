@@ -1,0 +1,40 @@
+#!/usr/bin/ucode
+
+'use strict';
+
+const path = '/var/run/uboot-env/';
+
+import * as fs from 'fs';
+
+if (fs.lsdir(path)) {
+	warn(`env has already been loaded to ${path}\n`);
+	exit(0);
+}
+
+if (!fs.stat('/etc/fw_env.config')) {
+	let error = fs.error();
+	if (error == 'No such file or directory')
+		exit(0);
+	warn(`Cannot access /etc/fw_env.config: ${error}\n`);
+	exit(1);
+}
+
+let fp = fs.popen('fw_printenv');
+if (!fp) {
+	warn(`Cannot start fw_printenv: ${fs.error()}\n`);
+	exit(1);
+}
+let raw = fp.read('all');
+let status = fp.close();
+if (status != 0)
+	exit(1);
+
+if (!length(raw))
+	exit(0);
+
+fs.mkdir(path);
+for (let line in split(raw, '\n')) {
+	let vals = split(line, '=');
+	if (vals[0] && vals[1])
+		fs.writefile(path + vals[0], vals[1]);
+}

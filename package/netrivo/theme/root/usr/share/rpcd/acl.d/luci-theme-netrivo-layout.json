@@ -1,0 +1,14 @@
+{
+	"luci-theme-netrivo-layout": {
+		"description": "Save Carbon dashboard and simple menu layouts for netrivo",
+		"write": {
+			"ubus": {
+				"luci.netrivo": [
+					"set_dashboard",
+					"set_simple_menu",
+					"set_components"
+				]
+			}
+		}
+	}
+}

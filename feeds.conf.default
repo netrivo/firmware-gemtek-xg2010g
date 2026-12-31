@@ -1,0 +1,38 @@
+# Runtime distfeeds lists only feeds that publish
+# packages/<arch>/<feed>/packages.adb on the ImmortalWrt/OpenWrt snapshot
+# tree: packages, luci, routing, telephony, and video (see DISTFEEDS_FEEDS
+# in include/feeds.mk). Every other src-git line below is a build-time
+# source. Its packages are still installed into the image, but the feed name
+# is omitted from /etc/apk/repositories.d/distfeeds.list so `apk update`
+# does not request a missing packages.adb.
+src-git packages https://github.com/netrivo/feed-packages.git^2ae29a3b91592a597af54299b48e99dd47d888fd
+# luci-theme-argon from jerrykuku, tracking the default branch so
+# `./scripts/feeds update -a` always pulls the latest theme instead of being
+# stuck on immortalwrt/luci's older copy. Listed before luci so scripts/feeds
+# keeps the first feed providing a source package. --directory is required for
+# a repo whose Makefile sits at its root, otherwise the scan yields an empty
+# package path. The patches under patches/feeds/argon/ must be rebased whenever
+# upstream rewrites the files they touch.
+#src-git --directory=luci-theme-argon argon https://github.com/netrivo/luci-theme-argon.git^2480bac3c54b6dddcbef463b7bb106230deac9ae
+# Our HomeProxy fork. Listed before luci so it wins over the copy in that feed.
+src-git --directory=luci-app-homeproxy homeproxy https://github.com/netrivo/luci-app-homeproxy.git^2254b4776c3d08d91c64126dfe2d59bd4851b1ea
+# Lucky and its LuCI app, app store packages. Mirror of gdy666/luci-app-lucky.
+src-git lucky https://github.com/netrivo/luci-app-lucky.git^6a45642e369c70d8eb4ecb7aba092e2787d42dfb
+# Our PushBot fork, an app store package.
+src-git --directory=luci-app-pushbot pushbot https://github.com/netrivo/luci-app-pushbot.git^f3fd6aafabd708ee9b49cef191ed87bc39cf1655
+src-git luci https://github.com/netrivo/feed-luci.git^d350e7c51abb1a82488bc9c90ba65e4c5604e8b9
+#src-git routing https://github.com/netrivo/feed-routing.git^519acc39b13a55272937b13dee6c837c9dba1a8d
+src-git telephony https://github.com/netrivo/feed-telephony.git^bbaeee9aa6d420e2767ceae73c2bdc0772a8d549
+#src-git video https://github.com/openwrt/video.git
+#src-git naoki66_app https://github.com/netrivo/luci-app-airoha.git^9263b4a64c5a76e51e9cafc88b5df432feec5ed4
+#src-git targets https://github.com/openwrt/targets.git
+#src-git oldpackages http://git.openwrt.org/packages.git
+#src-link custom /usr/src/openwrt/custom-feed
+src-git easytier https://github.com/netrivo/luci-app-easytier.git^309d79da3c7672ee7ad68e91def2393e0f19cc28
+# This repository provides both luci-app-honk and its honk core package. The
+# core ships as a pinned prebuilt archive that the package downloads and
+# verifies, so building it needs no host Rust/Zig toolchain; the LuCI app also
+# bundles its zh-cn translation instead of a separate luci-i18n package.
+#src-git honk https://github.com/netrivo/luci-app-honk.git^cc523f574ad42a40342e1d05905c3a33ae2fb0ff
+#src-git helloworld https://github.com/fw876/helloworld.git;dev
+#src-git --root=agent/openwrt ac_agent https://github.com/netrivo/service-ac-controller.git^8cf33fe5dc7c579a3f358813e23a413a16ada58c
