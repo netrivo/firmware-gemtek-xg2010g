@@ -2,7 +2,10 @@
 
 Gemtek XG2010G（XG(S)-PON 光猫路由一体机）专用的 ImmortalWrt 固件。
 
-由 [netrivo](https://github.com/netrivo) 维护，基于 [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) 和 [ImmortalWrt](https://github.com/immortalwrt/immortalwrt)。`main` 是本项目的开发分支，`master` 保留原作者的代码。
+由 [netrivo](https://github.com/netrivo) 维护，基于 [naoki66/ImmortalWrt-for-Gemtek-brightspeed](https://github.com/naoki66/ImmortalWrt-for-Gemtek-brightspeed) 和 [ImmortalWrt](https://github.com/immortalwrt/immortalwrt)。所基于的上游版本记录在 [UPSTREAM](UPSTREAM)。
+
+> [!NOTE]
+> 项目处于早期阶段：固件已能编译，但尚未在真机上验证，也还没有发布正式版本。
 
 > [!WARNING]
 > 只适用于使用 OpenWrt U-Boot UBI 布局的 XG2010G，设备名为 `gemtek,xg2010g-ubi`。不能刷到 XR1710G 等其他设备，也不能直接从原厂分区布局升级。
@@ -30,12 +33,43 @@ Gemtek XG2010G（XG(S)-PON 光猫路由一体机）专用的 ImmortalWrt 固件�
 - **系统**：编进固件，随 OTA 更新。包括光猫配置、PON 状态、OTA、系统概览、防火墙、UPnP、网页终端和应用商店。
 - **应用**：从应用商店安装，不编进固件。商店基于 [iStore](https://github.com/linkease/istore)，除 iStore 自己的应用外，还有 EasyTier、HomeProxy、Lucky 和 PushBot。改动和添加应用的方法见 [package/netrivo/store/NOTICE.netrivo.md](package/netrivo/store/NOTICE.netrivo.md)。
 
-> [!WARNING]
-> 目前升级固件后，从商店安装的应用需要重新安装。升级前请备份配置。
+> [!NOTE]
+> EasyTier、HomeProxy、Lucky 和 PushBot 的安装包尚未发布，暂时不能从商店安装。
+
+升级固件时，已安装的应用和它们的数据会保留，不用重新安装，前提是升级时选择保留配置。原理和限制见 [package/netrivo/apps/README.md](package/netrivo/apps/README.md)。
+
+> [!NOTE]
+> 从没有这个功能的固件升级上来时，应用需要重新安装一次。
+
+## 目录
+
+| 路径 | 内容 |
+|------|------|
+| `configs/xg2010g.config` | 固件配置：编进哪些软件包 |
+| `package/netrivo/` | 本项目的系统功能：光猫（`onu`、`pon`）、升级保留应用（`apps`）、`ota`、`overview`、`store`、`theme` |
+| `feeds.conf.default` | 外部软件源，每个都固定到具体提交 |
+| `patches/feeds/` | 对外部软件源的补丁，编译时自动应用 |
+| `UPSTREAM` | 所基于的上游版本 |
+
+其余目录来自 ImmortalWrt。商店应用各有独立仓库：[EasyTier](https://github.com/netrivo/luci-app-easytier)、[HomeProxy](https://github.com/netrivo/luci-app-homeproxy)、[Lucky](https://github.com/netrivo/luci-app-lucky)、[PushBot](https://github.com/netrivo/luci-app-pushbot)。
 
 ## 构建
 
-需要 Debian 或 Ubuntu（AMD64）。依赖见 [OpenWrt 文档](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem)。
+### GitHub Actions
+
+在 Actions 页面运行 `Build Firmware`。默认只编译，不发布；固件在该次运行的 Artifacts 中，保留 30 天。
+
+| 选项 | 作用 |
+|------|------|
+| `release_type` | `none` 只编译，`release` 发布正式版，`prerelease` 发布预览版 |
+| `publish_apps` | 发布商店应用的安装包，需要先设置密钥 `APPS_SIGNING_KEY` |
+| `use_cache` | 复用编译好的工具和编译器，相关源码或配置变化时自动重新编译。正式发布时建议取消勾选 |
+
+从头编译约需 2.5 小时，使用缓存约 1.5 小时。
+
+### 本地
+
+需要 Debian 或 Ubuntu（AMD64），用普通用户编译，不要用 root。依赖见 [OpenWrt 文档](https://openwrt.org/docs/guide-developer/build-system/install-buildsystem)。
 
 ```bash
 git clone https://github.com/netrivo/firmware-gemtek-xg2010g.git
@@ -43,14 +77,15 @@ cd firmware-gemtek-xg2010g
 ./scripts/feeds update -a
 ./scripts/feeds install -a
 bash scripts/fix-stale-golang-host.sh
+bash scripts/fetch-prebuilt-llvm.sh
 bash scripts/prepare-firmware-config.sh configs/xg2010g.config .config
 make defconfig
-bash scripts/check-selected-packages.sh configs/xg2010g.config .config
 bash scripts/set-build-version.sh .config
+bash scripts/check-selected-packages.sh configs/xg2010g.config .config
 make -j$(nproc) world 2>&1 | tee build.log
 ```
 
-也可以在 GitHub Actions 中运行 `Build Firmware`。 工具和编译器会缓存，源码或相关配置变化时自动重新编译；取消勾选 `use_cache` 可完全从头编译。
+固件生成在 `bin/targets/airoha/an7581/`。
 
 ## 刷写
 
